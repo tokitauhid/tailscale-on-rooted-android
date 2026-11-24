@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>oneplus-a6013 — OnePlus 6T Gateway Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="2" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="8" cy="8" r="2.2" fill="currentColor"/>
+            <path d="M8 2v3.5M8 10.5V14M2 8h3.5M10.5 8H14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">oneplus-a6013</span>
+        <span class="bind-chip mono" id="bind-chip">100.122.96.24:8080 · tailscale0 only</span>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="control-group" role="group" aria-label="Mock state preview">
+          <span class="control-label" id="mock-label">Mock state</span>
+          <div class="segmented" aria-labelledby="mock-label" id="state-switch">
+            <button type="button" class="seg-btn is-active" data-state="healthy">Healthy</button>
+            <button type="button" class="seg-btn" data-state="warn">Thermal warn</button>
+            <button type="button" class="seg-btn" data-state="degraded">Probe degraded</button>
+          </div>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Time range" id="range-switch">
+          <button type="button" class="seg-btn" data-range="1h">1h</button>
+          <button type="button" class="seg-btn" data-range="6h">6h</button>
+          <button type="button" class="seg-btn is-active" data-range="24h">24h</button>
+        </div>
+
+        <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch color theme">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" id="theme-icon">
+            <circle cx="8" cy="8" r="3.5" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.05 1.05M11.55 11.55l1.05 1.05M12.6 3.4l-1.05 1.05M4.45 11.55L3.4 12.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <span id="theme-label">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="canvas">
+    <section class="title-row" aria-label="Gateway summary">
+      <div class="title-block">
+        <div class="title-head">
+          <h1>OnePlus 6T Home Gateway</h1>
+          <span class="pill pill-positive" id="hero-status-pill">Healthy · Routing 2 subnets</span>
+        </div>
+        <p class="title-finding" id="hero-finding">
+          ONEPLUS A6013 (crDroid 10 · Android 14 · 4.9.337-perf) — 13d 10h uptime, holding charge at 74% inside ACCA 70–75% band, 6/6 intranet targets reachable.
+        </p>
+      </div>
+      <div class="freshness" id="freshness-stamp">
+        <span class="freshness-line">Updated 2s ago · 5s poll · Read-only</span>
+        <span class="freshness-sub">Mock preview data (sanitized)</span>
+      </div>
+    </section>
+
+    <!-- Row 1: Unified 5-column vitals strip -->
+    <section class="vitals-strip" aria-label="Node vitals">
+      <div class="vital-cell">
+        <div class="vital-label">Uptime &amp; load</div>
+        <div class="vital-value num" id="kpi-uptime">13d 10h <span class="vital-unit">46m</span></div>
+        <div class="vital-sub num" id="kpi-uptime-sub">Load 0.24, 0.48, 0.53 (8 cores)</div>
+      </div>
+      <div class="vital-cell">
+        <div class="vital-label">Battery (ACCA)</div>
+        <div class="vital-value num" id="kpi-battery">74% <span class="vital-unit" id="kpi-battery-state">Discharging</span></div>
+        <div class="vital-sub num" id="kpi-battery-sub">Paused at 75% · −93 mA · 3.89 V</div>
+      </div>
+      <div class="vital-cell">
+        <div class="vital-label">Thermal</div>
+        <div class="vital-value num" id="kpi-thermal">30.5 <span class="vital-unit">°C</span></div>
+        <div class="vital-sub num" id="kpi-thermal-sub">Charger 32.1 °C · Cooldown at 40 °C</div>
+      </div>
+      <div class="vital-cell">
+        <div class="vital-label">Tailscale mesh</div>
+        <div class="vital-value num" id="kpi-mesh">2 active <span class="vital-unit" id="kpi-mesh-total">/ 9 peers</span></div>
+        <div class="vital-sub" id="kpi-mesh-sub">Exit node offered · Direct + DERP</div>
+      </div>
+      <div class="vital-cell vital-cell-last">
+        <div class="vital-label">Wi-Fi uplink</div>
+        <div class="vital-value num" id="kpi-wifi">−35 dBm <span class="vital-unit">866 Mbps</span></div>
+        <div class="vital-sub num" id="kpi-wifi-sub">5 GHz (5745 MHz) · <span class="mono">192.168.0.199</span></div>
+      </div>
+    </section>
+
+    <!-- Row 2: Throughput (7fr) + ACCA Envelope (5fr) -->
+    <section class="grid-row grid-7-5" aria-label="Throughput and battery protection">
+      <article class="card card-throughput">
+        <header class="card-header">
+          <div class="card-title-group">
+            <h2>Interface throughput</h2>
+            <div class="legend" id="throughput-legend">
+              <span class="legend-item"><span class="legend-dot legend-dot-accent"></span><span class="mono">tailscale0</span></span>
+              <span class="legend-item"><span class="legend-dot legend-dot-muted"></span><span class="mono">wlan0</span></span>
+            </div>
+          </div>
+          <div class="card-header-right num" id="throughput-live">RX 18.4 Mbps · TX 6.2 Mbps</div>
+        </header>
+        <div class="chart-wrap" id="chart-throughput" aria-label="Interface throughput chart"></div>
+        <footer class="card-footer-strip num" id="throughput-totals">
+          <span class="footer-pair"><span class="mono">tailscale0</span> RX 7.52 MiB · TX 7.04 MiB</span>
+          <span class="footer-pair"><span class="mono">wlan0</span> RX 874.0 MiB · TX 214.0 MiB</span>
+          <span class="footer-pair footer-ok">0 drops / 0 errors</span>
+        </footer>
+      </article>
+
+      <article class="card card-acca">
+        <header class="card-header">
+          <h2>Battery protection (ACCA)</h2>
+          <span class="pill pill-positive" id="acca-pill">Idle · Discharging</span>
+        </header>
+
+        <div class="envelope-block">
+          <div class="envelope-head">
+            <span class="envelope-label">Charge envelope</span>
+            <span class="envelope-readout num" id="env-charge-readout">74% (target 70–75%)</span>
+          </div>
+          <div class="gauge-wrap" id="gauge-charge" aria-label="Battery charge envelope gauge"></div>
+        </div>
+
+        <div class="envelope-block">
+          <div class="envelope-head">
+            <span class="envelope-label">Thermal safety margin</span>
+            <span class="envelope-readout num" id="env-temp-readout">30.5 °C (max 60 °C)</span>
+          </div>
+          <div class="gauge-wrap" id="gauge-thermal" aria-label="Battery thermal safety gauge"></div>
+        </div>
+
+        <dl class="kv-list" id="acca-kv">
+          <div class="kv-row">
+            <dt>Charging switch</dt>
+            <dd class="num" id="kv-switch">Disabled (<span class="mono">charging_enabled=0</span>)</dd>
+          </div>
+          <div class="kv-row">
+            <dt>Pack draw</dt>
+            <dd class="num" id="kv-draw">−93 mA at 3.89 V (−0.36 W)</dd>
+          </div>
+          <div class="kv-row">
+            <dt>Measured capacity</dt>
+            <dd class="num" id="kv-cap">2,065 / 3,640 mAh (56.7% health)</dd>
+          </div>
+          <div class="kv-row">
+            <dt>Sensors</dt>
+            <dd class="num" id="kv-sensors">Batt 30.5 °C · Charger 32.1 °C · Port 28.0 °C</dd>
+          </div>
+        </dl>
+      </article>
+    </section>
+
+    <!-- Row 3: Routes & Intranet Probes (6fr) + Tailnet Peers (6fr) -->
+    <section class="grid-row grid-6-6" aria-label="Routes, intranet probes, and Tailnet peers">
+      <article class="card">
+        <header class="card-header">
+          <h2>Advertised routes &amp; intranet probes</h2>
+          <span class="pill pill-positive" id="probes-pill">6 / 6 reachable</span>
+        </header>
+
+        <div class="route-strip" aria-label="Advertised Tailscale routes">
+          <div class="route-item">
+            <span class="mono route-cidr">172.16.50.0/24</span>
+            <span class="route-meta">Primary subnet · Approved</span>
+          </div>
+          <div class="route-item">
+            <span class="mono route-cidr">192.168.0.0/24</span>
+            <span class="route-meta">Home LAN · Approved</span>
+          </div>
+          <div class="route-item">
+            <span class="mono route-cidr">0.0.0.0/0, ::/0</span>
+            <span class="route-meta">Exit node · Offered</span>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Target</th>
+                <th>Endpoint</th>
+                <th class="num">HTTP</th>
+                <th class="num">Latency</th>
+              </tr>
+            </thead>
+            <tbody id="probes-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card">
+        <header class="card-header">
+          <h2>Tailnet peers &amp; paths</h2>
+          <span class="header-meta num" id="peers-summary">2 connected · 4 recent offline</span>
+        </header>
+
+        <div class="peers-context">
+          <span class="peers-ctx-item">Node IP <span class="mono">100.122.96.24</span></span>
+          <span class="peers-ctx-item">Uplink <span class="mono">Home-5GHz · 8e:58:bd:••:••:89</span></span>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Peer</th>
+                <th>Tailscale IP</th>
+                <th>Path</th>
+                <th class="num">Traffic (TX / RX)</th>
+              </tr>
+            </thead>
+            <tbody id="peers-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 4: ACCA 24h Sawtooth History (7fr) + System Resources & Daemons (5fr) -->
+    <section class="grid-row grid-7-5" aria-label="Battery history and system daemons">
+      <article class="card">
+        <header class="card-header">
+          <div class="card-title-group">
+            <h2>Charge &amp; thermal history</h2>
+            <div class="legend">
+              <span class="legend-item"><span class="legend-dot legend-dot-accent"></span>Charge %</span>
+              <span class="legend-item"><span class="legend-dot legend-dot-warm"></span>Temp °C</span>
+            </div>
+          </div>
+          <div class="card-header-right num" id="history-summary">Cycle range 70–75% · Peak 34.2 °C</div>
+        </header>
+        <div class="chart-wrap" id="chart-acca-history" aria-label="Battery charge and thermal history chart"></div>
+        <footer class="card-footer-strip num" id="history-footer">
+          <span>3 recharge pulses in window</span>
+          <span>Target hold 70%–75%</span>
+          <span>Zero thermal throttles</span>
+        </footer>
+      </article>
+
+      <article class="card">
+        <header class="card-header">
+          <h2>System resources &amp; daemons</h2>
+          <span class="header-meta mono">Magisk v30.7</span>
+        </header>
+
+        <div class="resource-bars">
+          <div class="res-item">
+            <div class="res-head">
+              <span class="res-name">Memory</span>
+              <span class="res-val num">3.75 / 7.46 GiB (50.2%)</span>
+            </div>
+            <div class="res-track" role="progressbar" aria-valuenow="50.2" aria-valuemin="0" aria-valuemax="100" aria-label="Memory usage">
+              <div class="res-fill" style="width: 50.2%"></div>
+            </div>
+          </div>
+
+          <div class="res-item">
+            <div class="res-head">
+              <span class="res-name">CPU load (SD 845)</span>
+              <span class="res-val num">18.0% avg · 4×2.8 + 4×1.8 GHz</span>
+            </div>
+            <div class="res-track" role="progressbar" aria-valuenow="18" aria-valuemin="0" aria-valuemax="100" aria-label="CPU load">
+              <div class="res-fill" style="width: 18%"></div>
+            </div>
+          </div>
+
+          <div class="res-item">
+            <div class="res-head">
+              <span class="res-name">Storage (<span class="mono">/data</span>)</span>
+              <span class="res-val num">12.0 / 106.0 GB (11.3%)</span>
+            </div>
+            <div class="res-track" role="progressbar" aria-valuenow="11.3" aria-valuemin="0" aria-valuemax="100" aria-label="Storage usage">
+              <div class="res-fill" style="width: 11.3%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="daemon-list" aria-label="Root daemons and listeners">
+          <div class="daemon-row">
+            <div class="daemon-info">
+              <span class="mono daemon-name">tailscaled</span>
+              <span class="daemon-detail">Magisk service · <span class="mono">tun tailscale0</span></span>
+            </div>
+            <span class="pill pill-positive">Running</span>
+          </div>
+          <div class="daemon-row">
+            <div class="daemon-info">
+              <span class="mono daemon-name">accd</span>
+              <span class="daemon-detail">Magisk vr25/acc · 70–75% lock</span>
+            </div>
+            <span class="pill pill-positive">Running</span>
+          </div>
+          <div class="daemon-row">
+            <div class="daemon-info">
+              <span class="mono daemon-name">sshd</span>
+              <span class="daemon-detail">MagiskSSH · <span class="mono">:22</span> (key auth)</span>
+            </div>
+            <span class="pill pill-positive">Running</span>
+          </div>
+          <div class="daemon-row">
+            <div class="daemon-info">
+              <span class="mono daemon-name">adbd</span>
+              <span class="daemon-detail">TCP/IP debugging · <span class="mono">:5555</span></span>
+            </div>
+            <span class="pill pill-warning">Exposed</span>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
