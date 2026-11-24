@@ -1,1 +1,4 @@
 /internal
+/dashboard/dist/
+/dashboard/magisk-module/bin/tailscale-dash
+/dashboard/config.local.json
