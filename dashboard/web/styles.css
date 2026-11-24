@@ -307,6 +307,68 @@ h1 {
   color: var(--faint);
 }
 
+/* Error banner */
+.error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--pill-negative-bg);
+  border: 1px solid var(--pill-negative-border);
+  border-radius: var(--radius-card);
+}
+
+.error-banner[hidden] {
+  display: none;
+}
+
+.error-banner-body {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.error-banner-msg {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.retry-btn {
+  appearance: none;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--pill-negative-border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  flex: none;
+}
+
+.retry-btn:hover {
+  background: var(--raised);
+}
+
+.chart-empty {
+  flex: 1 1 auto;
+  min-height: 210px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+  color: var(--faint);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius-control);
+  padding: 16px;
+}
+
 /* Pills */
 .pill {
   display: inline-flex;
@@ -683,6 +745,10 @@ h2 {
   color: var(--text);
   vertical-align: middle;
   white-space: nowrap;
+}
+
+.data-table td:first-child {
+  white-space: normal;
 }
 
 .data-table td.num {

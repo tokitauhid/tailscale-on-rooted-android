@@ -2,126 +2,22 @@
   'use strict';
 
   const NS = 'http://www.w3.org/2000/svg';
-
-  const MOCK_PROBES_HEALTHY = [
-    { name: 'Portal index', endpoint: '172.16.50.4:80', code: '200 OK', ok: true, latencyMs: 11 },
-    { name: 'Movies archive', endpoint: '172.16.50.7:80', code: '200 OK', ok: true, latencyMs: 13 },
-    { name: 'Games & software', endpoint: '172.16.50.8:80', code: '200 OK', ok: true, latencyMs: 12 },
-    { name: 'TV & animation', endpoint: '172.16.50.10:80', code: '200 OK', ok: true, latencyMs: 15 },
-    { name: 'Web series', endpoint: '172.16.50.12:80', code: '200 OK', ok: true, latencyMs: 14 },
-    { name: 'HD & regional', endpoint: '172.16.50.14:80', code: '200 OK', ok: true, latencyMs: 12 },
-  ];
-
-  const MOCK_PROBES_DEGRADED = [
-    { name: 'Portal index', endpoint: '172.16.50.4:80', code: '200 OK', ok: true, latencyMs: 18 },
-    { name: 'Movies archive', endpoint: '172.16.50.7:80', code: '200 OK', ok: true, latencyMs: 21 },
-    { name: 'Games & software', endpoint: '172.16.50.8:80', code: '200 OK', ok: true, latencyMs: 19 },
-    { name: 'TV & animation', endpoint: '172.16.50.10:80', code: '504 Timeout', ok: false, latencyMs: null },
-    { name: 'Web series', endpoint: '172.16.50.12:80', code: '200 OK', ok: true, latencyMs: 24 },
-    { name: 'HD & regional', endpoint: '172.16.50.14:80', code: '504 Timeout', ok: false, latencyMs: null },
-  ];
-
-  const PEERS = [
-    { host: 'omarchy', os: 'linux', ip: '100.123.223.22', state: 'active', path: 'Active · DERP sin', tx: '2.00 MiB', rx: '2.21 MiB' },
-    { host: 'truenas', os: 'linux · exit', ip: '100.103.210.110', state: 'idle', path: 'Idle · Direct LAN', tx: '30.3 KiB', rx: '58.5 KiB' },
-    { host: 'moto-x50-ultra', os: 'android', ip: '100.105.106.13', state: 'offline', path: 'Offline · 5d ago', tx: null, rx: null },
-    { host: 'desktop-to0j9jn', os: 'windows', ip: '100.84.166.67', state: 'offline', path: 'Offline · 10d ago', tx: null, rx: null },
-    { host: 'redmi-turbo-4-pro', os: 'android', ip: '100.105.66.74', state: 'offline', path: 'Offline · 12d ago', tx: null, rx: null },
-    { host: 'pad-pro-2022-1', os: 'android', ip: '100.79.46.26', state: 'offline', path: 'Offline · 13d ago', tx: null, rx: null },
-  ];
-
-  const fmtClock = (totalMins) => {
-    const hh = String(Math.floor(totalMins / 60)).padStart(2, '0'); // taste-skill-ignore: clock HH:MM
-    const mm = String(totalMins % 60).padStart(2, '0'); // taste-skill-ignore: clock HH:MM
-    return `${hh}:${mm}`;
-  };
-
-  function buildThroughputSeries(range) {
-    const counts = { '1h': 13, '6h': 19, '24h': 25 };
-    const stepMins = { '1h': 5, '6h': 20, '24h': 60 };
-    const n = counts[range];
-    const step = stepMins[range];
-    const nowMins = 15 * 60 + 50;
-
-    const labels = [];
-    const tsMbps = [];
-    const wlanMbps = [];
-
-    for (let i = 0; i < n; i++) {
-      const m = (nowMins - (n - 1 - i) * step + 1440) % 1440;
-      labels.push(fmtClock(m));
-
-      const wave = Math.sin(i * 0.65) * 4.2 + Math.cos(i * 1.1) * 2.1;
-      let ts = Math.max(1.4, +(8.5 + wave).toFixed(1));
-      if (i === Math.floor(n * 0.65)) ts = 34.8;
-      if (i === Math.floor(n * 0.65) + 1) ts = 28.4;
-      if (i === n - 1) ts = 18.4;
-
-      const wlan = +(ts * 1.18 + 2.4).toFixed(1);
-      tsMbps.push(ts);
-      wlanMbps.push(wlan);
-    }
-
-    return {
-      labels,
-      tsMbps,
-      wlanMbps,
-      peakIdx: Math.floor(n * 0.65),
-      peakLabel: 'Stream burst 34.8 Mbps',
-    };
-  }
-
-  function buildAccaSeries(range, state) {
-    const counts = { '1h': 13, '6h': 19, '24h': 25 };
-    const stepMins = { '1h': 5, '6h': 20, '24h': 60 };
-    const n = counts[range];
-    const step = stepMins[range];
-    const nowMins = 15 * 60 + 50;
-
-    const labels = [];
-    const charge = [];
-    const temp = [];
-
-    const cycle = [74, 73, 72, 71, 70, 72, 75, 74, 73, 72, 71, 70, 73, 75, 74, 73, 72, 71, 70, 72, 75, 74, 73, 72, 74];
-    for (let i = 0; i < n; i++) {
-      const m = (nowMins - (n - 1 - i) * step + 1440) % 1440;
-      labels.push(fmtClock(m));
-
-      const c = cycle[(cycle.length - n + i + cycle.length) % cycle.length];
-      let t = 29.8 + (c >= 74 ? 2.6 : c === 73 ? 1.4 : 0.4);
-      if (i === n - 1) {
-        t = state === 'warn' ? 42.8 : 30.5;
-      } else if (state === 'warn' && i >= n - 4) {
-        t = 36.2 + (i - (n - 4)) * 2.1;
-      }
-      charge.push(state === 'warn' && i === n - 1 ? 78 : c);
-      temp.push(+t.toFixed(1));
-    }
-
-    const pulseIdx = charge.findIndex((v, i) => i > 0 && v > charge[i - 1] && i < n - 2);
-    return { labels, charge, temp, pulseIdx: pulseIdx > 0 ? pulseIdx : Math.floor(n / 3) };
-  }
-
-  const activePeersCount = PEERS.filter((p) => p.state === 'active' || p.state === 'idle').length;
-  const offlinePeersCount = PEERS.filter((p) => p.state === 'offline').length;
-  console.assert(activePeersCount === 2, 'Active/idle peers count mismatch');
-  console.assert(activePeersCount + offlinePeersCount === PEERS.length, 'Peers total mismatch');
-  console.assert(MOCK_PROBES_HEALTHY.filter((p) => p.ok).length === 6, 'Healthy probe count mismatch');
-  console.assert(MOCK_PROBES_DEGRADED.filter((p) => p.ok).length === 4, 'Degraded probe count mismatch');
+  const POLL_MS = 5000;
 
   const appState = {
     theme: 'dark',
-    state: 'healthy',
     range: '24h',
+    lastData: null,
+    lastFetchedAt: 0,
+    lastError: null,
+    inFlight: false,
   };
 
   function readQueryParams() {
     const params = new URLSearchParams(window.location.search);
     const t = params.get('theme');
-    const s = params.get('state');
     const r = params.get('range');
     if (t === 'light' || t === 'dark') appState.theme = t;
-    if (s === 'healthy' || s === 'warn' || s === 'degraded') appState.state = s;
     if (r === '1h' || r === '6h' || r === '24h') appState.range = r;
   }
 
@@ -139,6 +35,57 @@
     return v || fb;
   }
 
+  function esc(val) {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtBytes(bytes) {
+    if (bytes === null || bytes === undefined || Number.isNaN(bytes)) return '—';
+    const b = Number(bytes);
+    if (b < 1024) return `${b} B`;
+    if (b < 1024 ** 2) return `${(b / 1024).toFixed(1)} KiB`;
+    if (b < 1024 ** 3) return `${(b / 1024 ** 2).toFixed(2)} MiB`;
+    return `${(b / 1024 ** 3).toFixed(2)} GiB`;
+  }
+
+  function fmtStorageGB(bytes) {
+    if (!bytes) return '—';
+    return `${(bytes / 1e9).toFixed(1)} GB`;
+  }
+
+  function bpsToMbps(bps) {
+    if (!bps || bps < 0) return 0;
+    return +((bps * 8) / 1_000_000).toFixed(2);
+  }
+
+  function fmtMbpsLabel(bps) {
+    const mbps = (bps * 8) / 1_000_000;
+    if (mbps < 0.01 && bps > 0) return `${((bps * 8) / 1000).toFixed(1)} Kbps`;
+    return `${mbps.toFixed(2)} Mbps`;
+  }
+
+  function fmtUptime(sec) {
+    if (!sec || sec < 0) return { main: '—', tail: '' };
+    const totalMins = Math.floor(sec / 60);
+    const days = Math.floor(totalMins / 1440);
+    const hours = Math.floor((totalMins % 1440) / 60);
+    const mins = totalMins % 60;
+    if (days > 0) return { main: `${days}d ${hours}h`, tail: `${mins}m` };
+    if (hours > 0) return { main: `${hours}h`, tail: `${mins}m` };
+    return { main: `${mins}m`, tail: `${Math.floor(sec % 60)}s` };
+  }
+
+  function fmtClockFromUnix(unixSec) {
+    const d = new Date(unixSec * 1000);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
   function roundTicks(min, max, count = 4) {
     if (max <= min) max = min + 1;
     const raw = (max - min) / count;
@@ -152,13 +99,25 @@
     return out;
   }
 
+  function showChartEmpty(container, message) {
+    container.innerHTML = '';
+    const empty = document.createElement('div');
+    empty.className = 'chart-empty';
+    empty.textContent = message;
+    container.appendChild(empty);
+  }
+
   function drawMultiLineChart(container, config) {
+    if (!config.labels || config.labels.length < 2) {
+      showChartEmpty(container, config.emptyMessage || 'Collecting history samples…');
+      return;
+    }
+
     container.innerHTML = '';
     const w = Math.max(container.clientWidth || 560, 280);
-    // Stretch vertically to match sibling card height cleanly on desktop (eliminates dead band)
     const measuredH = container.getBoundingClientRect().height;
     const h = Math.max(210, Math.min(280, measuredH > 200 ? Math.round(measuredH) : 210));
-    const padL = 40;
+    const padL = 44;
     const padR = 14;
     const padT = config.annotation ? 26 : 12;
     const padB = 24;
@@ -166,7 +125,7 @@
     const plotH = h - padT - padB;
 
     const allVals = config.series.flatMap((s) => s.values);
-    const maxRaw = Math.max(...allVals);
+    const maxRaw = Math.max(0.5, ...allVals);
     const yTicks = config.fixedTicks || roundTicks(0, maxRaw, 4);
     const yMin = yTicks[0];
     const yMax = yTicks[yTicks.length - 1];
@@ -224,6 +183,7 @@
 
     if (config.refLines) {
       config.refLines.forEach((ref) => {
+        if (ref.value < yMin || ref.value > yMax) return;
         const ry = yFor(ref.value);
         svgEl('line', {
           x1: padL,
@@ -350,6 +310,10 @@
   }
 
   function drawGauge(container, opts) {
+    if (opts.value === null || opts.value === undefined || Number.isNaN(opts.value)) {
+      container.innerHTML = '';
+      return;
+    }
     container.innerHTML = '';
     const w = Math.max(container.clientWidth || 360, 220);
     const h = 38;
@@ -383,7 +347,7 @@
       'stroke-width': 1,
     }, svg);
 
-    if (opts.band) {
+    if (opts.band && opts.band[1] > opts.band[0]) {
       const bx = xAt(opts.band[0]);
       const bw = xAt(opts.band[1]) - bx;
       svgEl('rect', {
@@ -416,7 +380,6 @@
       'stroke-width': 2,
     }, svg);
 
-    // Draw tick marks separately from non-overlapping labels
     (opts.tickMarks || opts.ticks).forEach((tk) => {
       const tx = xAt(tk.val);
       svgEl('line', {
@@ -442,232 +405,536 @@
     });
   }
 
-  function renderTables(probes) {
-    const probesBody = document.getElementById('probes-tbody');
-    probesBody.innerHTML = probes.map((p) => `
-      <tr>
-        <td class="cell-primary">${p.name}</td>
-        <td><span class="mono">${p.endpoint}</span></td>
-        <td class="num"><span class="pill ${p.ok ? 'pill-positive' : 'pill-negative'}">${p.code}</span></td>
-        <td class="num">${p.latencyMs !== null ? `${p.latencyMs} ms` : '—'}</td>
-      </tr>
-    `).join('');
+  function renderErrorState(message) {
+    const errBox = document.getElementById('api-error');
+    const errMsg = document.getElementById('api-error-msg');
+    errBox.hidden = false;
+    errMsg.textContent = message;
 
-    const peersBody = document.getElementById('peers-tbody');
-    peersBody.innerHTML = PEERS.map((peer) => {
-      const pillCls = peer.state === 'active' ? 'pill-positive' : 'pill-neutral';
-      const traffic = peer.tx ? `${peer.tx} / ${peer.rx}` : '—';
-      return `
-        <tr>
-          <td><span class="cell-primary">${peer.host}</span><span class="cell-sub">${peer.os}</span></td>
-          <td><span class="mono">${peer.ip}</span></td>
-          <td><span class="pill ${pillCls}">${peer.path}</span></td>
-          <td class="num">${traffic}</td>
-        </tr>
-      `;
-    }).join('');
+    const heroPill = document.getElementById('hero-status-pill');
+    heroPill.className = 'pill pill-negative';
+    heroPill.textContent = 'Offline / Error';
+    document.getElementById('hero-finding').textContent = 'Live telemetry unavailable. No mock or cached fallback values are shown.';
+    document.getElementById('freshness-line').textContent = 'Telemetry unreachable';
+
+    const idsToBlank = [
+      'kpi-uptime', 'kpi-uptime-sub', 'kpi-battery', 'kpi-battery-sub',
+      'kpi-thermal', 'kpi-thermal-sub', 'kpi-mesh', 'kpi-mesh-sub',
+      'kpi-wifi', 'kpi-wifi-sub', 'throughput-live', 'throughput-totals',
+      'env-charge-readout', 'env-temp-readout', 'kv-switch', 'kv-draw',
+      'kv-cap', 'kv-sensors', 'peers-summary', 'peers-node-ip', 'peers-tailnet',
+      'history-summary', 'history-footer', 'res-mem-val', 'res-cpu-val', 'res-disk-val',
+    ];
+    idsToBlank.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = '—';
+    });
+    document.getElementById('acca-pill').className = 'pill pill-neutral';
+    document.getElementById('acca-pill').textContent = '—';
+    document.getElementById('probes-pill').className = 'pill pill-negative';
+    document.getElementById('probes-pill').textContent = 'Unavailable';
+    document.getElementById('probes-tbody').innerHTML = '';
+    document.getElementById('peers-tbody').innerHTML = '';
+    document.getElementById('daemon-list').innerHTML = '';
+    document.getElementById('route-strip').innerHTML = '<div class="route-item"><span class="route-meta">Telemetry unavailable</span></div>';
+    document.getElementById('gauge-charge').innerHTML = '';
+    document.getElementById('gauge-thermal').innerHTML = '';
+    showChartEmpty(document.getElementById('chart-throughput'), 'Unavailable — telemetry API error');
+    showChartEmpty(document.getElementById('chart-acca-history'), 'Unavailable — telemetry API error');
   }
 
-  function renderAll() {
+  function renderLive(data) {
     document.documentElement.dataset.theme = appState.theme;
     document.getElementById('theme-label').textContent = appState.theme === 'dark' ? 'Light' : 'Dark';
 
-    const isWarn = appState.state === 'warn';
-    const isDegraded = appState.state === 'degraded';
-    const probes = isDegraded ? MOCK_PROBES_DEGRADED : MOCK_PROBES_HEALTHY;
-    const okCount = probes.filter((p) => p.ok).length;
-
-    const heroPill = document.getElementById('hero-status-pill');
-    const heroFinding = document.getElementById('hero-finding');
-    const kpiBatt = document.getElementById('kpi-battery');
-    const kpiBattSub = document.getElementById('kpi-battery-sub');
-    const kpiTherm = document.getElementById('kpi-thermal');
-    const kpiThermSub = document.getElementById('kpi-thermal-sub');
-    const accaPill = document.getElementById('acca-pill');
-    const probesPill = document.getElementById('probes-pill');
-
-    if (isWarn) {
-      heroPill.className = 'pill pill-warning';
-      heroPill.textContent = 'Thermal warning · 42.8 °C';
-      heroFinding.textContent = 'ONEPLUS A6013 (crDroid 10 · Android 14). Battery temperature 42.8 °C exceeds 40 °C cooldown threshold; charge at 78% above 75% ACCA pause limit.';
-      kpiBatt.className = 'vital-value num is-warn';
-      kpiBatt.innerHTML = '78% <span class="vital-unit">Paused</span>';
-      kpiBattSub.textContent = 'Above 75% pause · 0 mA · 4.02 V';
-      kpiTherm.className = 'vital-value num is-warn';
-      kpiTherm.innerHTML = '42.8 <span class="vital-unit">°C</span>';
-      kpiThermSub.textContent = 'Charger 44.5 °C · Cooldown triggered';
-      accaPill.className = 'pill pill-warning';
-      accaPill.textContent = 'Cooldown active · 42.8 °C';
-      document.getElementById('env-charge-readout').textContent = '78% (exceeds 75% pause)';
-      document.getElementById('env-temp-readout').textContent = '42.8 °C (above 40 °C cooldown)';
-      document.getElementById('kv-sensors').textContent = 'Batt 42.8 °C · Charger 44.5 °C · Port 33.0 °C';
-      document.getElementById('history-summary').textContent = 'Cycle range 70–78% · Peak 42.8 °C';
-    } else if (isDegraded) {
-      heroPill.className = 'pill pill-negative';
-      heroPill.textContent = `Degraded · ${okCount}/${probes.length} probes reachable`;
-      heroFinding.textContent = 'ONEPLUS A6013 (crDroid 10 · Android 14). 2 intranet endpoints (172.16.50.10, 172.16.50.14) timed out via wlan0; battery & Tailscale mesh nominal.';
-      kpiBatt.className = 'vital-value num';
-      kpiBatt.innerHTML = '74% <span class="vital-unit">Discharging</span>';
-      kpiBattSub.textContent = 'Paused at 75% · −93 mA · 3.89 V';
-      kpiTherm.className = 'vital-value num';
-      kpiTherm.innerHTML = '30.5 <span class="vital-unit">°C</span>';
-      kpiThermSub.textContent = 'Charger 32.1 °C · Cooldown at 40 °C';
-      accaPill.className = 'pill pill-positive';
-      accaPill.textContent = 'Idle · Discharging';
-      document.getElementById('env-charge-readout').textContent = '74% (target 70–75%)';
-      document.getElementById('env-temp-readout').textContent = '30.5 °C (max 60 °C)';
-      document.getElementById('kv-sensors').textContent = 'Batt 30.5 °C · Charger 32.1 °C · Port 28.0 °C';
-      document.getElementById('history-summary').textContent = 'Cycle range 70–75% · Peak 34.2 °C';
-    } else {
-      heroPill.className = 'pill pill-positive';
-      heroPill.textContent = 'Healthy · Routing 2 subnets';
-      heroFinding.textContent = 'ONEPLUS A6013 (crDroid 10 · Android 14 · 4.9.337-perf). 13d 10h uptime, holding charge at 74% inside ACCA 70–75% band, 6/6 intranet targets reachable.';
-      kpiBatt.className = 'vital-value num';
-      kpiBatt.innerHTML = '74% <span class="vital-unit">Discharging</span>';
-      kpiBattSub.textContent = 'Paused at 75% · −93 mA · 3.89 V';
-      kpiTherm.className = 'vital-value num';
-      kpiTherm.innerHTML = '30.5 <span class="vital-unit">°C</span>';
-      kpiThermSub.textContent = 'Charger 32.1 °C · Cooldown at 40 °C';
-      accaPill.className = 'pill pill-positive';
-      accaPill.textContent = 'Idle · Discharging';
-      document.getElementById('env-charge-readout').textContent = '74% (target 70–75%)';
-      document.getElementById('env-temp-readout').textContent = '30.5 °C (max 60 °C)';
-      document.getElementById('kv-sensors').textContent = 'Batt 30.5 °C · Charger 32.1 °C · Port 28.0 °C';
-      document.getElementById('history-summary').textContent = 'Cycle range 70–75% · Peak 34.2 °C';
-    }
-
-    probesPill.className = `pill ${okCount === probes.length ? 'pill-positive' : 'pill-negative'}`;
-    probesPill.textContent = `${okCount} / ${probes.length} reachable`;
-
-    renderTables(probes);
-
-    document.querySelectorAll('#state-switch .seg-btn').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.state === appState.state);
-    });
     document.querySelectorAll('#range-switch .seg-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.range === appState.range);
     });
 
-    renderCharts();
+    const errBox = document.getElementById('api-error');
+    const errMsg = document.getElementById('api-error-msg');
+    if (data.errors && data.errors.length > 0) {
+      errBox.hidden = false;
+      errMsg.textContent = `Partial collector error: ${data.errors.join(' · ')}`;
+    } else {
+      errBox.hidden = true;
+    }
+
+    const ts = data.tailscale;
+    const batt = data.battery;
+    const sys = data.system;
+    const netStats = data.network || {};
+    const probes = Array.isArray(data.probes) ? data.probes : [];
+    const dev = data.device || {};
+
+    const hostLabel = (ts && ts.host_name) || dev.model || 'gateway';
+    document.title = `${hostLabel} — Gateway Dashboard`;
+    document.getElementById('brand-name').textContent = hostLabel;
+    document.getElementById('bind-chip').textContent = data.bind_addr
+      ? `${data.bind_addr} · ${data.bind_interface || 'tailscale0'} only`
+      : '—';
+    document.getElementById('hero-title').textContent = dev.model
+      ? `${dev.model} Gateway`
+      : 'Android Home Gateway';
+
+    const okProbes = probes.filter((p) => p.ok).length;
+    const heroPill = document.getElementById('hero-status-pill');
+    if (data.status === 'warn') {
+      heroPill.className = 'pill pill-warning';
+      heroPill.textContent = batt ? `Thermal warning · ${batt.temp_c.toFixed(1)} °C` : 'Warning';
+    } else if (data.status === 'degraded') {
+      heroPill.className = 'pill pill-negative';
+      heroPill.textContent = probes.length > 0 && okProbes < probes.length
+        ? `Degraded · ${okProbes}/${probes.length} probes`
+        : 'Degraded';
+    } else {
+      heroPill.className = 'pill pill-positive';
+      const subnets = ts ? ts.subnet_count : 0;
+      heroPill.textContent = `Healthy · Routing ${subnets} subnet${subnets === 1 ? '' : 's'}`;
+    }
+
+    const up = sys ? fmtUptime(sys.uptime_seconds) : { main: '—', tail: '' };
+    const osParts = [
+      dev.model || null,
+      dev.android_version ? `Android ${dev.android_version}` : null,
+      dev.kernel || null,
+    ].filter(Boolean).join(' · ');
+
+    const battSummary = batt
+      ? `battery ${batt.capacity_pct}% (${batt.temp_c.toFixed(1)} °C)`
+      : 'battery unavailable';
+    const probeSummary = probes.length > 0
+      ? `${okProbes}/${probes.length} targets reachable`
+      : 'no probes configured';
+    document.getElementById('hero-finding').textContent = `${osParts || 'Gateway'} — ${up.main} ${up.tail} uptime, ${battSummary}, ${probeSummary}.`;
+
+    updateFreshness();
+    document.getElementById('freshness-sub').textContent = ts && ts.version
+      ? `tailscaled ${ts.version}`
+      : 'Read-only live telemetry';
+
+    // Vitals strip
+    const kpiUp = document.getElementById('kpi-uptime');
+    const kpiUpSub = document.getElementById('kpi-uptime-sub');
+    if (sys) {
+      kpiUp.innerHTML = `${esc(up.main)} <span class="vital-unit">${esc(up.tail)}</span>`;
+      kpiUpSub.textContent = `Load ${sys.load1.toFixed(2)}, ${sys.load5.toFixed(2)}, ${sys.load15.toFixed(2)} (${dev.cpu_cores || '?'} cores)`;
+    } else {
+      kpiUp.textContent = '—';
+      kpiUpSub.textContent = 'Unavailable';
+    }
+
+    const kpiBatt = document.getElementById('kpi-battery');
+    const kpiBattSub = document.getElementById('kpi-battery-sub');
+    const kpiTherm = document.getElementById('kpi-thermal');
+    const kpiThermSub = document.getElementById('kpi-thermal-sub');
+    if (batt) {
+      const acca = batt.acca || {};
+      const battWarn = acca.configured && ((acca.cooldown_temp_c > 0 && batt.temp_c >= acca.cooldown_temp_c) || (acca.pause_pct > 0 && batt.capacity_pct > acca.pause_pct + 2));
+      kpiBatt.className = `vital-value num${battWarn ? ' is-warn' : ''}`;
+      kpiBatt.innerHTML = `${batt.capacity_pct}% <span class="vital-unit">${esc(batt.status)}</span>`;
+      const pauseStr = acca.configured ? `Band ${acca.resume_pct}–${acca.pause_pct}%` : 'ACCA not found';
+      const curStr = `${batt.current_ma > 0 ? '+' : ''}${Math.round(batt.current_ma)} mA`;
+      kpiBattSub.textContent = `${pauseStr} · ${curStr} · ${batt.voltage_v.toFixed(2)} V`;
+
+      kpiTherm.className = `vital-value num${battWarn ? ' is-warn' : ''}`;
+      kpiTherm.innerHTML = `${batt.temp_c.toFixed(1)} <span class="vital-unit">°C</span>`;
+      const coolStr = acca.configured ? `Cooldown ${acca.cooldown_temp_c} °C` : 'No cooldown cfg';
+      kpiThermSub.textContent = `Charger ${batt.charger_temp_c.toFixed(1)} °C · ${coolStr}`;
+    } else {
+      kpiBatt.className = 'vital-value num is-negative';
+      kpiBatt.textContent = '—';
+      kpiBattSub.textContent = 'Battery sysfs error';
+      kpiTherm.className = 'vital-value num is-negative';
+      kpiTherm.textContent = '—';
+      kpiThermSub.textContent = 'Thermal sysfs error';
+    }
+
+    const kpiMesh = document.getElementById('kpi-mesh');
+    const kpiMeshSub = document.getElementById('kpi-mesh-sub');
+    if (ts) {
+      kpiMesh.className = `vital-value num${ts.backend_state === 'Running' ? '' : ' is-negative'}`;
+      kpiMesh.innerHTML = `${ts.peers_online} online <span class="vital-unit">/ ${ts.peers_total} peers</span>`;
+      const exitStr = ts.exit_node_offered ? 'Exit node offered' : 'No exit node';
+      kpiMeshSub.textContent = `${ts.backend_state} · ${exitStr}`;
+    } else {
+      kpiMesh.className = 'vital-value num is-negative';
+      kpiMesh.textContent = '—';
+      kpiMeshSub.textContent = 'LocalAPI error';
+    }
+
+    const kpiWifi = document.getElementById('kpi-wifi');
+    const kpiWifiSub = document.getElementById('kpi-wifi-sub');
+    const wifi = netStats.wifi || {};
+    if (wifi.available) {
+      kpiWifi.innerHTML = `${wifi.rssi_dbm} dBm <span class="vital-unit">${wifi.link_speed_mbps} Mbps</span>`;
+      const band = wifi.freq_mhz >= 5000 ? '5 GHz' : wifi.freq_mhz > 0 ? '2.4 GHz' : 'Wi-Fi';
+      kpiWifiSub.innerHTML = `${esc(band)} (${wifi.freq_mhz} MHz) · <span class="mono">${esc(wifi.ipv4 || '—')}</span>`;
+    } else {
+      kpiWifi.textContent = '—';
+      kpiWifiSub.textContent = 'Wi-Fi metrics unavailable';
+    }
+
+    // Throughput header + footer
+    const tsIf = netStats.tailscale0 || {};
+    const wlanIf = netStats.wlan0 || {};
+    document.getElementById('throughput-live').textContent = tsIf.present
+      ? `RX ${fmtMbpsLabel(tsIf.rx_bps)} · TX ${fmtMbpsLabel(tsIf.tx_bps)}`
+      : '—';
+    const totalDrops = (tsIf.rx_drops || 0) + (tsIf.tx_drops || 0) + (wlanIf.rx_drops || 0) + (wlanIf.tx_drops || 0);
+    const totalErrs = (tsIf.rx_errors || 0) + (tsIf.tx_errors || 0) + (wlanIf.rx_errors || 0) + (wlanIf.tx_errors || 0);
+    document.getElementById('throughput-totals').innerHTML = `
+      <span class="footer-pair"><span class="mono">tailscale0</span> RX ${esc(fmtBytes(tsIf.rx_bytes))} · TX ${esc(fmtBytes(tsIf.tx_bytes))}</span>
+      <span class="footer-pair"><span class="mono">wlan0</span> RX ${esc(fmtBytes(wlanIf.rx_bytes))} · TX ${esc(fmtBytes(wlanIf.tx_bytes))}</span>
+      <span class="footer-pair ${totalDrops + totalErrs === 0 ? 'footer-ok' : ''}">${totalDrops} drops / ${totalErrs} errors</span>
+    `;
+
+    // ACCA panel
+    const accaPill = document.getElementById('acca-pill');
+    if (batt) {
+      const acca = batt.acca || {};
+      const cooldownHit = acca.configured && acca.cooldown_temp_c > 0 && batt.temp_c >= acca.cooldown_temp_c;
+      accaPill.className = `pill ${cooldownHit ? 'pill-warning' : 'pill-positive'}`;
+      accaPill.textContent = cooldownHit
+        ? `Cooldown · ${batt.temp_c.toFixed(1)} °C`
+        : `${batt.charging_enabled ? 'Active' : 'Idle'} · ${batt.status}`;
+
+      document.getElementById('env-charge-readout').textContent = acca.configured
+        ? `${batt.capacity_pct}% (target ${acca.resume_pct}–${acca.pause_pct}%)`
+        : `${batt.capacity_pct}%`;
+      document.getElementById('env-temp-readout').textContent = acca.configured
+        ? `${batt.temp_c.toFixed(1)} °C (max ${acca.max_temp_c} °C)`
+        : `${batt.temp_c.toFixed(1)} °C`;
+
+      document.getElementById('kv-switch').innerHTML = `${batt.charging_enabled ? 'Enabled' : 'Disabled'} (<span class="mono">charging_enabled=${batt.charging_enabled ? 1 : 0}</span>)`;
+      document.getElementById('kv-draw').textContent = `${batt.current_ma > 0 ? '+' : ''}${Math.round(batt.current_ma)} mA at ${batt.voltage_v.toFixed(2)} V (${batt.power_w.toFixed(2)} W)`;
+      document.getElementById('kv-cap').textContent = batt.charge_design_mah > 0
+        ? `${batt.charge_full_mah.toLocaleString()} / ${batt.charge_design_mah.toLocaleString()} mAh (${batt.health_pct.toFixed(1)}% health)`
+        : '—';
+      document.getElementById('kv-sensors').textContent = `Batt ${batt.temp_c.toFixed(1)} °C · Charger ${batt.charger_temp_c.toFixed(1)} °C · Port ${batt.port_temp_c.toFixed(1)} °C`;
+    } else {
+      accaPill.className = 'pill pill-negative';
+      accaPill.textContent = 'Unavailable';
+    }
+
+    // Routes & Probes
+    const routeStrip = document.getElementById('route-strip');
+    if (ts && Array.isArray(ts.routes) && ts.routes.length > 0) {
+      routeStrip.innerHTML = ts.routes.map((r) => `
+        <div class="route-item">
+          <span class="mono route-cidr">${esc(r.cidr)}</span>
+          <span class="route-meta">${esc(r.status)}</span>
+        </div>
+      `).join('');
+    } else {
+      routeStrip.innerHTML = '<div class="route-item"><span class="route-meta">No advertised routes</span></div>';
+    }
+
+    const probesPill = document.getElementById('probes-pill');
+    if (probes.length === 0) {
+      probesPill.className = 'pill pill-neutral';
+      probesPill.textContent = 'No probes configured';
+      document.getElementById('probes-tbody').innerHTML = '<tr><td colspan="4" class="cell-sub">Add probes in config.json</td></tr>';
+    } else {
+      probesPill.className = `pill ${okProbes === probes.length ? 'pill-positive' : 'pill-negative'}`;
+      probesPill.textContent = `${okProbes} / ${probes.length} reachable`;
+      document.getElementById('probes-tbody').innerHTML = probes.map((p) => `
+        <tr>
+          <td class="cell-primary">${esc(p.name)}</td>
+          <td><span class="mono">${esc(p.endpoint)}</span></td>
+          <td class="num"><span class="pill ${p.ok ? 'pill-positive' : 'pill-negative'}">${esc(p.status_text || 'Error')}</span></td>
+          <td class="num">${p.latency_ms !== null && p.latency_ms !== undefined ? `${p.latency_ms} ms` : '—'}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Tailnet Peers
+    const peersBody = document.getElementById('peers-tbody');
+    if (ts) {
+      const offline = Math.max(0, ts.peers_total - ts.peers_online);
+      document.getElementById('peers-summary').textContent = `${ts.peers_online} online · ${offline} offline`;
+      document.getElementById('peers-node-ip').textContent = ts.ipv4 || '—';
+      document.getElementById('peers-tailnet').textContent = ts.tailnet_name || '—';
+
+      const peers = Array.isArray(ts.peers) ? ts.peers : [];
+      peersBody.innerHTML = peers.map((peer) => {
+        const pillCls = peer.active ? 'pill-positive' : 'pill-neutral';
+        const hasTraffic = peer.tx_bytes > 0 || peer.rx_bytes > 0;
+        const traffic = hasTraffic ? `${fmtBytes(peer.tx_bytes)} / ${fmtBytes(peer.rx_bytes)}` : '—';
+        return `
+          <tr>
+            <td><span class="cell-primary">${esc(peer.host_name)}</span><span class="cell-sub">${esc(peer.os)}</span></td>
+            <td><span class="mono">${esc(peer.ipv4 || '—')}</span></td>
+            <td><span class="pill ${pillCls}">${esc(peer.path)}</span></td>
+            <td class="num">${esc(traffic)}</td>
+          </tr>
+        `;
+      }).join('');
+    } else {
+      document.getElementById('peers-summary').textContent = 'Unavailable';
+      peersBody.innerHTML = '';
+    }
+
+    // History summary
+    const hist = Array.isArray(data.history) ? data.history : [];
+    if (hist.length > 0) {
+      const charges = hist.map((s) => s.battery_pct);
+      const temps = hist.map((s) => s.battery_temp_c);
+      document.getElementById('history-summary').textContent = `Range ${Math.min(...charges)}–${Math.max(...charges)}% · Peak ${Math.max(...temps).toFixed(1)} °C`;
+      const acca = (batt && batt.acca) || {};
+      const bandText = acca.configured ? `Target hold ${acca.resume_pct}%–${acca.pause_pct}%` : 'Live ring buffer';
+      document.getElementById('history-footer').innerHTML = `
+        <span>${hist.length} sample${hist.length === 1 ? '' : 's'} in ${esc(appState.range)} window</span>
+        <span>${esc(bandText)}</span>
+        <span>${hist.length < 2 ? 'Next point every 30s' : `Window ${fmtClockFromUnix(hist[0].ts)}–${fmtClockFromUnix(hist[hist.length - 1].ts)}`}</span>
+      `;
+    } else {
+      document.getElementById('history-summary').textContent = 'Waiting for samples';
+      document.getElementById('history-footer').innerHTML = '<span>Ring buffer starts empty on daemon boot</span>';
+    }
+
+    // System resources & daemons
+    document.getElementById('sys-kernel-meta').textContent = dev.kernel || 'Linux';
+    if (sys) {
+      const memPct = Math.min(100, Math.max(0, sys.mem_used_pct || 0));
+      document.getElementById('res-mem-val').textContent = `${fmtBytes(sys.mem_used_bytes)} / ${fmtBytes(sys.mem_total_bytes)} (${memPct.toFixed(1)}%)`;
+      document.getElementById('res-mem-track').setAttribute('aria-valuenow', String(memPct));
+      document.getElementById('res-mem-fill').style.width = `${memPct}%`;
+
+      const cores = dev.cpu_cores || 8;
+      const cpuPct = Math.min(100, Math.max(0, (sys.load1 / cores) * 100));
+      document.getElementById('res-cpu-name').textContent = `CPU load (${cores} cores)`;
+      document.getElementById('res-cpu-val').textContent = `${cpuPct.toFixed(1)}% (load ${sys.load1.toFixed(2)})`;
+      document.getElementById('res-cpu-track').setAttribute('aria-valuenow', cpuPct.toFixed(1));
+      document.getElementById('res-cpu-fill').style.width = `${cpuPct}%`;
+
+      const diskPct = Math.min(100, Math.max(0, sys.storage_used_pct || 0));
+      document.getElementById('res-disk-val').textContent = `${fmtStorageGB(sys.storage_used_bytes)} / ${fmtStorageGB(sys.storage_total_bytes)} (${diskPct.toFixed(1)}%)`;
+      document.getElementById('res-disk-track').setAttribute('aria-valuenow', String(diskPct));
+      document.getElementById('res-disk-fill').style.width = `${diskPct}%`;
+    }
+
+    const daemons = Array.isArray(data.daemons) ? data.daemons : [];
+    document.getElementById('daemon-list').innerHTML = daemons.map((d) => {
+      let cls = 'pill-positive';
+      let label = 'Running';
+      if (!d.running) {
+        cls = 'pill-negative';
+        label = 'Stopped';
+      } else if (d.warn) {
+        cls = 'pill-warning';
+        label = 'Exposed';
+      }
+      return `
+        <div class="daemon-row">
+          <div class="daemon-info">
+            <span class="mono daemon-name">${esc(d.name)}</span>
+            <span class="daemon-detail">${esc(d.detail)}</span>
+          </div>
+          <span class="pill ${cls}">${label}</span>
+        </div>
+      `;
+    }).join('');
+
+    renderCharts(data);
   }
 
-  function renderCharts() {
+  function renderCharts(data) {
+    if (!data) return;
+
     const accent = cssVar('--accent', '#2dd4bf');
     const muted = cssVar('--chart-muted', '#707784');
     const warm = cssVar('--chart-warm', '#d4a756');
     const warnColor = cssVar('--warning', '#f5a524');
 
-    const tp = buildThroughputSeries(appState.range);
+    const hist = Array.isArray(data.history) ? data.history : [];
+    const labels = hist.map((s) => fmtClockFromUnix(s.ts));
+
+    // Combined interface throughput (RX + TX Mbps) over time
+    const tsMbps = hist.map((s) => bpsToMbps((s.rx_bps || 0) + (s.tx_bps || 0)));
+    const wlanMbps = hist.map((s) => bpsToMbps((s.wlan_rx_bps || 0) + (s.wlan_tx_bps || 0)));
+
+    let peakIdx = -1;
+    let peakVal = 0;
+    tsMbps.forEach((v, i) => {
+      if (v > peakVal) {
+        peakVal = v;
+        peakIdx = i;
+      }
+    });
+
     drawMultiLineChart(document.getElementById('chart-throughput'), {
-      labels: tp.labels,
+      labels,
       series: [
-        { name: 'tailscale0', values: tp.tsMbps, color: accent, unit: ' Mbps' },
-        { name: 'wlan0', values: tp.wlanMbps, color: muted, unit: ' Mbps' },
+        { name: 'tailscale0', values: tsMbps, color: accent, unit: ' Mbps' },
+        { name: 'wlan0', values: wlanMbps, color: muted, unit: ' Mbps' },
       ],
       formatY: (v) => `${v}M`,
       ariaLabel: `Interface throughput over last ${appState.range}`,
-      annotation: {
-        index: tp.peakIdx,
-        value: tp.tsMbps[tp.peakIdx],
-        label: tp.peakLabel,
+      emptyMessage: `Collecting throughput history (${hist.length}/2 samples, 30s interval)…`,
+      annotation: peakIdx >= 0 && peakVal > 0 ? {
+        index: peakIdx,
+        value: peakVal,
+        label: `Peak ${peakVal} Mbps`,
         color: accent,
-      },
+      } : null,
     });
 
-    const isWarn = appState.state === 'warn';
-    const chargeGaugeEl = document.getElementById('gauge-charge');
-    const narrowGauge = (chargeGaugeEl.clientWidth || 360) < 340;
+    const batt = data.battery;
+    if (batt) {
+      const acca = batt.acca || {};
+      const resume = acca.configured ? acca.resume_pct : 70;
+      const pause = acca.configured ? acca.pause_pct : 75;
+      const cooldown = acca.configured ? acca.cooldown_temp_c : 40;
+      const maxT = acca.configured ? acca.max_temp_c : 60;
+      const isChargeWarn = acca.configured && batt.capacity_pct > pause + 2;
+      const isTempWarn = acca.configured && batt.temp_c >= cooldown;
 
-    drawGauge(chargeGaugeEl, {
-      min: 0,
-      max: 100,
-      value: isWarn ? 78 : 74,
-      band: [70, 75],
-      bandColor: accent,
-      fillColor: isWarn ? warnColor : accent,
-      ariaLabel: 'Battery charge level relative to 70 to 75 percent ACCA band',
-      tickMarks: [
-        { val: 0 },
-        { val: 70, color: accent },
-        { val: 75, color: accent },
-        { val: 100 },
-      ],
-      ticks: narrowGauge
-        ? [
-            { val: 0, label: '0%', anchor: 'start' },
-            { val: 72.5, label: '70–75% band', anchor: 'end', color: accent },
-            { val: 100, label: '100%', anchor: 'end' },
-          ]
-        : [
-            { val: 0, label: '0%', anchor: 'start' },
-            { val: 70, label: '70% resume', anchor: 'end', color: accent },
-            { val: 75, label: '75% pause', anchor: 'start', color: accent },
-            { val: 100, label: '100%', anchor: 'end' },
-          ],
-    });
+      const chargeGaugeEl = document.getElementById('gauge-charge');
+      const narrowGauge = (chargeGaugeEl.clientWidth || 360) < 340;
+      drawGauge(chargeGaugeEl, {
+        min: 0,
+        max: 100,
+        value: batt.capacity_pct,
+        band: acca.configured ? [resume, pause] : null,
+        bandColor: accent,
+        fillColor: isChargeWarn ? warnColor : accent,
+        ariaLabel: `Battery charge level ${batt.capacity_pct} percent`,
+        tickMarks: acca.configured
+          ? [{ val: 0 }, { val: resume, color: accent }, { val: pause, color: accent }, { val: 100 }]
+          : [{ val: 0 }, { val: 50 }, { val: 100 }],
+        ticks: acca.configured
+          ? (narrowGauge
+              ? [
+                  { val: 0, label: '0%', anchor: 'start' },
+                  { val: (resume + pause) / 2, label: `${resume}–${pause}%`, anchor: 'end', color: accent },
+                  { val: 100, label: '100%', anchor: 'end' },
+                ]
+              : [
+                  { val: 0, label: '0%', anchor: 'start' },
+                  { val: resume, label: `${resume}% resume`, anchor: 'end', color: accent },
+                  { val: pause, label: `${pause}% pause`, anchor: 'start', color: accent },
+                  { val: 100, label: '100%', anchor: 'end' },
+                ])
+          : [
+              { val: 0, label: '0%', anchor: 'start' },
+              { val: 50, label: '50%', anchor: 'middle' },
+              { val: 100, label: '100%', anchor: 'end' },
+            ],
+      });
 
-    drawGauge(document.getElementById('gauge-thermal'), {
-      min: 20,
-      max: 65,
-      value: isWarn ? 42.8 : 30.5,
-      fillColor: isWarn ? warnColor : cssVar('--positive', '#3fc07a'),
-      ariaLabel: 'Battery temperature relative to 40 degree cooldown and 60 degree cutoff',
-      ticks: [
-        { val: 20, label: '20 °C', anchor: 'start' },
-        { val: 40, label: '40 °C cooldown', anchor: 'middle', color: warnColor },
-        { val: 60, label: '60 °C cutoff', anchor: 'end', color: cssVar('--negative', '#f06575') },
-      ],
-    });
+      drawGauge(document.getElementById('gauge-thermal'), {
+        min: 20,
+        max: Math.max(65, maxT + 5),
+        value: batt.temp_c,
+        fillColor: isTempWarn ? warnColor : cssVar('--positive', '#3fc07a'),
+        ariaLabel: `Battery temperature ${batt.temp_c} degrees Celsius`,
+        ticks: [
+          { val: 20, label: '20 °C', anchor: 'start' },
+          { val: cooldown, label: `${cooldown} °C cooldown`, anchor: 'middle', color: warnColor },
+          { val: maxT, label: `${maxT} °C cutoff`, anchor: 'end', color: cssVar('--negative', '#f06575') },
+        ],
+      });
+    } else {
+      document.getElementById('gauge-charge').innerHTML = '';
+      document.getElementById('gauge-thermal').innerHTML = '';
+    }
 
-    const hist = buildAccaSeries(appState.range, appState.state);
+    const chargeSeries = hist.map((s) => s.battery_pct);
+    const tempSeries = hist.map((s) => +Number(s.battery_temp_c).toFixed(1));
+    const acca = (batt && batt.acca) || {};
+    const resume = acca.configured ? acca.resume_pct : 70;
+    const pause = acca.configured ? acca.pause_pct : 75;
+    const cooldown = acca.configured ? acca.cooldown_temp_c : 40;
+
     drawMultiLineChart(document.getElementById('chart-acca-history'), {
-      labels: hist.labels,
+      labels,
       fixedTicks: [20, 40, 60, 80, 100],
-      band: { lo: 70, hi: 75, color: accent },
-      refLines: [
-        { value: 75, label: '75% pause', color: accent },
-        { value: 40, label: '40 °C cooldown', color: warnColor },
-      ],
+      band: acca.configured ? { lo: resume, hi: pause, color: accent } : null,
+      refLines: acca.configured
+        ? [
+            { value: pause, label: `${pause}% pause`, color: accent },
+            { value: cooldown, label: `${cooldown} °C cooldown`, color: warnColor },
+          ]
+        : [],
       series: [
-        { name: 'Charge', values: hist.charge, color: accent, unit: '%' },
-        { name: 'Temp', values: hist.temp, color: warm, unit: ' °C' },
+        { name: 'Charge', values: chargeSeries, color: accent, unit: '%' },
+        { name: 'Temp', values: tempSeries, color: warm, unit: ' °C' },
       ],
       ariaLabel: `Battery charge and temperature history over ${appState.range}`,
-      annotation: {
-        index: hist.pulseIdx,
-        value: hist.charge[hist.pulseIdx],
-        label: 'Recharge pulse 70→75%',
-        color: accent,
-      },
+      emptyMessage: `Collecting charge & thermal history (${hist.length}/2 samples, 30s interval)…`,
     });
+  }
+
+  function updateFreshness() {
+    if (!appState.lastFetchedAt || appState.lastError) return;
+    const ageSec = Math.max(0, Math.floor((Date.now() - appState.lastFetchedAt) / 1000));
+    document.getElementById('freshness-line').textContent = `Updated ${ageSec}s ago · 5s poll · Read-only`;
+  }
+
+  async function fetchStats() {
+    if (appState.inFlight) return;
+    appState.inFlight = true;
+    try {
+      const resp = await fetch(`/api/stats?range=${encodeURIComponent(appState.range)}`, {
+        cache: 'no-store',
+      });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
+      }
+      const data = await resp.json();
+      if (!data || typeof data !== 'object' || !data.generated_at) {
+        throw new Error('Malformed JSON payload from /api/stats');
+      }
+      appState.lastData = data;
+      appState.lastFetchedAt = Date.now();
+      appState.lastError = null;
+      renderLive(data);
+    } catch (err) {
+      appState.lastError = err && err.message ? err.message : String(err);
+      renderErrorState(`Unable to fetch /api/stats: ${appState.lastError}`);
+    } finally {
+      appState.inFlight = false;
+    }
   }
 
   document.addEventListener('DOMContentLoaded', () => {
     readQueryParams();
-    renderAll();
-
-    document.getElementById('state-switch').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-state]');
-      if (!btn) return;
-      appState.state = btn.dataset.state;
-      renderAll();
-    });
+    document.documentElement.dataset.theme = appState.theme;
+    document.getElementById('theme-label').textContent = appState.theme === 'dark' ? 'Light' : 'Dark';
 
     document.getElementById('range-switch').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-range]');
       if (!btn) return;
       appState.range = btn.dataset.range;
-      renderAll();
+      document.querySelectorAll('#range-switch .seg-btn').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.range === appState.range);
+      });
+      fetchStats();
     });
 
     document.getElementById('theme-toggle').addEventListener('click', () => {
       appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
-      renderAll();
+      document.documentElement.dataset.theme = appState.theme;
+      document.getElementById('theme-label').textContent = appState.theme === 'dark' ? 'Light' : 'Dark';
+      if (appState.lastData && !appState.lastError) {
+        renderCharts(appState.lastData);
+      }
+    });
+
+    document.getElementById('retry-btn').addEventListener('click', () => {
+      fetchStats();
     });
 
     const ro = new ResizeObserver(() => {
-      renderCharts();
+      if (appState.lastData && !appState.lastError) {
+        renderCharts(appState.lastData);
+      }
     });
     ro.observe(document.querySelector('.canvas'));
+
+    fetchStats();
+    setInterval(fetchStats, POLL_MS);
+    setInterval(updateFreshness, 1000);
   });
 })();
