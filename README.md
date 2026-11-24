@@ -110,6 +110,24 @@ If you need to browse the web as if you were at home:
 
 ---
 
+## 📊 Gateway Monitoring Dashboard
+
+A lightweight, read-only Go + embedded Web UI daemon (`dashboard/`) runs directly on the device as a Magisk module (`tailscale-dash`) and binds **strictly** to the `tailscale0` IPv4 interface on port `8080` (unreachable over Wi-Fi/LAN).
+
+- **Live Telemetry:** Battery & ACCA charge/thermal band (`sysfs` + `vr25/acc`), `tailscaled` LocalAPI routes/peers, `tailscale0`/`wlan0` throughput, Wi-Fi RSSI/link speed, system load/memory/`/data` disk, daemon status, and HTTP intranet target probes.
+- **In-Memory 24h History:** Circular ring buffer (zero flash wear) backing 1h / 6h / 24h charts.
+- **Access:** Open `http://<your-phone-tailscale-ip>:8080` from any device on your Tailnet (returns `405` on non-`GET`/`HEAD` requests).
+- **Build & Live Deploy (No Reboot):**
+  ```bash
+  # Cross-compile static ARM64 binary + Magisk zip (dashboard/dist/tailscale-dash-magisk.zip)
+  ./dashboard/build.sh
+
+  # Copy dashboard/config.example.json -> dashboard/config.local.json with your probe URLs, then deploy via ADB:
+  ./dashboard/deploy-adb.sh
+  ```
+
+---
+
 ## 💡 Notes & Tips
 
 > [!IMPORTANT]
