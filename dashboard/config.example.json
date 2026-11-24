@@ -1,0 +1,16 @@
+{
+  "port": 8080,
+  "bind_interface": "tailscale0",
+  "tailscale_socket": "/data/adb/tailscale/tailscaled.sock",
+  "poll_interval_seconds": 30,
+  "probe_interval_seconds": 30,
+  "probe_timeout_seconds": 3,
+  "history_capacity": 2880,
+  "probes": [
+    {
+      "name": "Example intranet node",
+      "url": "http://192.168.0.1/",
+      "subnet": "192.168.0.0/24"
+    }
+  ]
+}
