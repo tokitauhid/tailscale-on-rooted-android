@@ -95,11 +95,13 @@ func ReadTailscale(ctx context.Context, socketPath string, now time.Time) (Tails
 	}
 
 	transport := &http.Transport{
+		DisableKeepAlives: true,
 		DialContext: func(dialCtx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
 			return d.DialContext(dialCtx, "unix", socketPath)
 		},
 	}
+	defer transport.CloseIdleConnections()
 	client := &http.Client{
 		Transport: transport,
 		Timeout:   3 * time.Second,
