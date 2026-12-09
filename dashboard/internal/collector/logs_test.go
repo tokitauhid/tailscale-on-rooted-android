@@ -77,3 +77,36 @@ func TestReadLog256KBSeekCap(t *testing.T) {
 		t.Fatalf("expected truncated <= 256KiB, got truncated=%v len=%d", got.Truncated, len(got.Content))
 	}
 }
+
+func TestReadLogMagiskAndBundle(t *testing.T) {
+	dir := t.TempDir()
+	wdPath := filepath.Join(dir, "watchdog.log")
+	mgPath := filepath.Join(dir, "magisk.log")
+	_ = os.WriteFile(wdPath, []byte("2026-12-09 18:00:00 [STATE] HEALTHY\n"), 0o600)
+	_ = os.WriteFile(mgPath, []byte("MagiskBoot: --token secret123\n"), 0o600)
+
+	ov := map[string]string{
+		"watchdog":    wdPath,
+		"magisk":      mgPath,
+		"incidents":   filepath.Join(dir, "missing1.log"),
+		"tailscaled":  filepath.Join(dir, "missing2.log"),
+		"cloudflared": filepath.Join(dir, "missing3.log"),
+		"dashboard":   filepath.Join(dir, "missing4.log"),
+	}
+
+	mg, err := ReadLog(context.Background(), "magisk", 50, ov)
+	if err != nil || !mg.Available || !strings.Contains(mg.Content, "--token [REDACTED]") {
+		t.Fatalf("unexpected magisk payload: %+v err=%v", mg, err)
+	}
+
+	bundle, err := ReadLog(context.Background(), "bundle", 100, ov)
+	if err != nil || !bundle.Available {
+		t.Fatalf("unexpected bundle payload: %+v err=%v", bundle, err)
+	}
+	if !strings.Contains(bundle.Content, "===== Watchdog") || !strings.Contains(bundle.Content, "===== Magisk") {
+		t.Fatalf("expected sectioned bundle output, got: %s", bundle.Content)
+	}
+	if strings.Contains(bundle.Content, "secret123") {
+		t.Fatalf("expected secret redacted in bundle")
+	}
+}

@@ -32,7 +32,10 @@ var allowedLogSources = map[string]logSourceSpec{
 	"tailscaled":  {Label: "Tailscale (tailscaled.log)", DefaultPath: "/data/adb/tailscale/run/tailscaled.log"},
 	"cloudflared": {Label: "Cloudflared (cloudflared.log)", DefaultPath: "/data/adb/cloudflared/cloudflared.log"},
 	"dashboard":   {Label: "Dashboard (dash.log)", DefaultPath: "/data/adb/tailscale-dash/dash.log"},
-	"logcat":      {Label: "Android logcat (snapshot)", DefaultPath: ""},
+	"magisk":      {Label: "Magisk (/cache/magisk.log)", DefaultPath: "/cache/magisk.log"},
+	"logcat":      {Label: "Android logcat -b all (snapshot)", DefaultPath: ""},
+	"dmesg":       {Label: "Kernel ring buffer (dmesg)", DefaultPath: ""},
+	"bundle":      {Label: "All Phone Logs Bundle", DefaultPath: ""},
 }
 
 var (
@@ -88,6 +91,12 @@ func ReadLog(ctx context.Context, source string, lines int, pathOverrides map[st
 
 	if source == "logcat" {
 		return readLogcat(ctx, spec.Label, lines)
+	}
+	if source == "dmesg" {
+		return readDmesg(ctx, spec.Label, lines)
+	}
+	if source == "bundle" {
+		return readBundle(ctx, spec.Label, lines, pathOverrides)
 	}
 
 	path := spec.DefaultPath
@@ -160,15 +169,26 @@ func readLogcat(ctx context.Context, label string, lines int) (LogPayload, error
 	if lines > maxLogcatLines {
 		lines = maxLogcatLines
 	}
+	return readCmdOutput(ctx, "logcat", label, lines, "/system/bin/logcat", "-b", "all", "-d", "-t", strconv.Itoa(lines), "-v", "threadtime")
+}
+
+func readDmesg(ctx context.Context, label string, lines int) (LogPayload, error) {
+	if lines > maxLogcatLines {
+		lines = maxLogcatLines
+	}
+	return readCmdOutput(ctx, "dmesg", label, lines, "/system/bin/dmesg")
+}
+
+func readCmdOutput(ctx context.Context, source, label string, lines int, bin string, args ...string) (LogPayload, error) {
 	payload := LogPayload{
-		Source: "logcat",
+		Source: source,
 		Label:  label,
 	}
 
 	cmdCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(cmdCtx, "/system/bin/logcat", "-d", "-t", strconv.Itoa(lines), "-v", "time")
+	cmd := exec.CommandContext(cmdCtx, bin, args...)
 	out, err := cmd.Output()
 	if err != nil {
 		return payload, nil
@@ -192,6 +212,47 @@ func readLogcat(ctx context.Context, label string, lines int) (LogPayload, error
 	payload.LineCount = count
 	payload.Content = redactSecrets(trimmed)
 	return payload, nil
+}
+
+func readBundle(ctx context.Context, label string, lines int, pathOverrides map[string]string) (LogPayload, error) {
+	perSource := lines
+	if perSource > 150 {
+		perSource = 150
+	}
+	order := []string{"watchdog", "incidents", "tailscaled", "cloudflared", "magisk", "dashboard", "logcat", "dmesg"}
+	var b strings.Builder
+	totalLines := 0
+	var totalBytes int64
+	anyTruncated := false
+	anyAvailable := false
+
+	for _, src := range order {
+		p, err := ReadLog(ctx, src, perSource, pathOverrides)
+		if err != nil || !p.Available {
+			continue
+		}
+		anyAvailable = true
+		totalBytes += p.SizeBytes
+		if p.Truncated {
+			anyTruncated = true
+		}
+		totalLines += p.LineCount
+		if b.Len() > 0 {
+			b.WriteString("\n\n")
+		}
+		fmt.Fprintf(&b, "===== %s (%d lines) =====\n%s", p.Label, p.LineCount, p.Content)
+	}
+
+	return LogPayload{
+		Source:    "bundle",
+		Label:     label,
+		Available: anyAvailable,
+		SizeBytes: totalBytes,
+		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
+		Truncated: anyTruncated,
+		LineCount: totalLines,
+		Content:   redactSecrets(b.String()),
+	}, nil
 }
 
 func tailLines(s string, max int) (string, int, bool) {

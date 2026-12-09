@@ -1012,6 +1012,11 @@ h2 {
   word-break: break-word;
 }
 
+.log-viewer-inline {
+  min-height: 280px;
+  max-height: 440px;
+}
+
 .daemon-info {
   display: flex;
   align-items: baseline;

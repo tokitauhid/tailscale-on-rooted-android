@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=3">
-  <script defer src="app.js?v=3"></script>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <header class="topbar">
@@ -322,6 +322,48 @@
         </div>
       </article>
     </section>
+
+    <!-- Row 6: Full Phone Logs Area -->
+    <section class="grid-row grid-1" id="phone-logs-section" aria-label="Full phone logs">
+      <article class="card">
+        <header class="card-header">
+          <div class="card-title-group">
+            <h2>Phone logs (all system &amp; daemon logs)</h2>
+            <span class="header-meta mono" id="inline-log-meta">—</span>
+          </div>
+          <div class="card-header-right wd-head-actions">
+            <button type="button" class="retry-btn" id="inline-log-refresh-btn">Refresh</button>
+            <button type="button" class="retry-btn" id="inline-log-live-btn" aria-pressed="false">Live (5s): Off</button>
+            <button type="button" class="retry-btn" id="inline-log-copy-btn">Copy</button>
+            <a class="retry-btn log-dl-btn" id="inline-log-download-btn" href="/api/logs?source=logcat&lines=200&download=1" download>Download</a>
+            <a class="retry-btn log-dl-btn" id="inline-log-bundle-btn" href="/api/logs?source=bundle&lines=150&download=1" download>Download All</a>
+          </div>
+        </header>
+
+        <div class="log-toolbar">
+          <div class="log-tabs" role="tablist" aria-label="Phone log source" id="inline-log-tabs">
+            <button type="button" class="seg-btn is-active" role="tab" data-source="logcat">Logcat (All)</button>
+            <button type="button" class="seg-btn" role="tab" data-source="dmesg">Kernel (dmesg)</button>
+            <button type="button" class="seg-btn" role="tab" data-source="watchdog">Watchdog</button>
+            <button type="button" class="seg-btn" role="tab" data-source="incidents">Incidents</button>
+            <button type="button" class="seg-btn" role="tab" data-source="tailscaled">Tailscaled</button>
+            <button type="button" class="seg-btn" role="tab" data-source="cloudflared">Cloudflared</button>
+            <button type="button" class="seg-btn" role="tab" data-source="magisk">Magisk</button>
+            <button type="button" class="seg-btn" role="tab" data-source="dashboard">Dashboard</button>
+          </div>
+          <div class="log-controls">
+            <input type="search" class="log-filter-input" id="inline-log-filter" placeholder="Filter lines…" aria-label="Filter phone log lines">
+            <select class="log-lines-select" id="inline-log-lines" aria-label="Phone log line count">
+              <option value="100">100 lines</option>
+              <option value="200" selected>200 lines</option>
+              <option value="500">500 lines</option>
+            </select>
+          </div>
+        </div>
+
+        <pre class="log-viewer log-viewer-inline mono" id="inline-log-content">Loading phone logs…</pre>
+      </article>
+    </section>
   </main>
 
   <div class="modal-backdrop" id="log-modal" role="dialog" aria-modal="true" aria-labelledby="log-modal-title" hidden>
@@ -345,8 +387,10 @@
           <button type="button" class="seg-btn" role="tab" data-source="incidents">Incidents</button>
           <button type="button" class="seg-btn" role="tab" data-source="tailscaled">Tailscaled</button>
           <button type="button" class="seg-btn" role="tab" data-source="cloudflared">Cloudflared</button>
+          <button type="button" class="seg-btn" role="tab" data-source="magisk">Magisk</button>
           <button type="button" class="seg-btn" role="tab" data-source="dashboard">Dashboard</button>
           <button type="button" class="seg-btn" role="tab" data-source="logcat">Logcat</button>
+          <button type="button" class="seg-btn" role="tab" data-source="dmesg">dmesg</button>
         </div>
         <div class="log-controls">
           <input type="search" class="log-filter-input" id="log-filter-input" placeholder="Filter lines…" aria-label="Filter log lines">
