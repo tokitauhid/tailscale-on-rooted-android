@@ -289,6 +289,40 @@ func NewHandler(state *State, webFS fs.FS) (http.Handler, error) {
 		writeJSON(w, http.StatusOK, resp)
 	})
 
+	mux.HandleFunc("/api/logs", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		source := q.Get("source")
+		if source == "" {
+			source = "watchdog"
+		}
+		lines := 0
+		if rawLines := q.Get("lines"); rawLines != "" {
+			if n, err := strconv.Atoi(rawLines); err == nil {
+				lines = n
+			}
+		}
+		payload, err := collector.ReadLog(r.Context(), source, lines, nil)
+		if err != nil {
+			var unknownErr collector.ErrUnknownLogSource
+			if errors.As(err, &unknownErr) {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if q.Get("download") == "1" {
+			filename := fmt.Sprintf("%s-%s.log", payload.Source, time.Now().UTC().Format("20060102-150405"))
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+			w.Header().Set("Cache-Control", "no-store, max-age=0")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(payload.Content + "\n"))
+			return
+		}
+		writeJSON(w, http.StatusOK, payload)
+	})
+
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store, max-age=0")
 		fileSrv.ServeHTTP(w, r)

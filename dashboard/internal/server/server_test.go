@@ -72,4 +72,20 @@ func TestHandlerReadOnlyAndEndpoints(t *testing.T) {
 	if idxRec.Code != http.StatusOK {
 		t.Fatalf("/ expected 200, got %d", idxRec.Code)
 	}
+
+	// /api/logs invalid source -> 400
+	badLogReq := httptest.NewRequest(http.MethodGet, "/api/logs?source=../../etc/passwd", nil)
+	badLogRec := httptest.NewRecorder()
+	h.ServeHTTP(badLogRec, badLogReq)
+	if badLogRec.Code != http.StatusBadRequest {
+		t.Fatalf("/api/logs invalid source expected 400, got %d", badLogRec.Code)
+	}
+
+	// /api/logs valid source -> 200
+	okLogReq := httptest.NewRequest(http.MethodGet, "/api/logs?source=watchdog&lines=50", nil)
+	okLogRec := httptest.NewRecorder()
+	h.ServeHTTP(okLogRec, okLogReq)
+	if okLogRec.Code != http.StatusOK {
+		t.Fatalf("/api/logs valid source expected 200, got %d", okLogRec.Code)
+	}
 }

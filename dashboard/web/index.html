@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2">
-  <script defer src="app.js?v=2"></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script defer src="app.js?v=3"></script>
 </head>
 <body>
   <header class="topbar">
@@ -31,6 +31,13 @@
           <button type="button" class="seg-btn" data-range="6h">6h</button>
           <button type="button" class="seg-btn is-active" data-range="24h">24h</button>
         </div>
+
+        <button type="button" class="theme-btn" id="open-logs-btn" aria-label="Open live phone logs">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 3.5h10M3 8h10M3 12.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span>Live Logs</span>
+        </button>
 
         <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch color theme">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" id="theme-icon">
@@ -282,7 +289,10 @@
             <h2>Smart watchdog (<span class="mono">gateway-watchdog</span>)</h2>
             <span class="header-meta mono" id="wd-meta">—</span>
           </div>
-          <span class="pill pill-neutral" id="wd-status-pill">—</span>
+          <div class="card-header-right wd-head-actions">
+            <button type="button" class="retry-btn" id="wd-open-logs-btn">Open live logs</button>
+            <span class="pill pill-neutral" id="wd-status-pill">—</span>
+          </div>
         </header>
 
         <div class="wd-grid">
@@ -313,5 +323,43 @@
       </article>
     </section>
   </main>
+
+  <div class="modal-backdrop" id="log-modal" role="dialog" aria-modal="true" aria-labelledby="log-modal-title" hidden>
+    <div class="modal-panel">
+      <header class="modal-header">
+        <div class="modal-title-wrap">
+          <h2 id="log-modal-title">Live Phone Logs</h2>
+          <span class="header-meta mono" id="log-modal-meta">—</span>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="retry-btn" id="log-live-btn" aria-pressed="true">Live (3s): On</button>
+          <button type="button" class="retry-btn" id="log-copy-btn">Copy</button>
+          <a class="retry-btn log-dl-btn" id="log-download-btn" href="/api/logs?source=watchdog&lines=200&download=1" download>Download</a>
+          <button type="button" class="retry-btn" id="log-close-btn" aria-label="Close live logs">Close</button>
+        </div>
+      </header>
+
+      <div class="log-toolbar">
+        <div class="log-tabs" role="tablist" aria-label="Log source" id="log-source-tabs">
+          <button type="button" class="seg-btn is-active" role="tab" data-source="watchdog">Watchdog</button>
+          <button type="button" class="seg-btn" role="tab" data-source="incidents">Incidents</button>
+          <button type="button" class="seg-btn" role="tab" data-source="tailscaled">Tailscaled</button>
+          <button type="button" class="seg-btn" role="tab" data-source="cloudflared">Cloudflared</button>
+          <button type="button" class="seg-btn" role="tab" data-source="dashboard">Dashboard</button>
+          <button type="button" class="seg-btn" role="tab" data-source="logcat">Logcat</button>
+        </div>
+        <div class="log-controls">
+          <input type="search" class="log-filter-input" id="log-filter-input" placeholder="Filter lines…" aria-label="Filter log lines">
+          <select class="log-lines-select" id="log-lines-select" aria-label="Line count">
+            <option value="100">100 lines</option>
+            <option value="200" selected>200 lines</option>
+            <option value="500">500 lines</option>
+          </select>
+        </div>
+      </div>
+
+      <pre class="log-viewer mono" id="log-modal-content">Loading logs…</pre>
+    </div>
+  </div>
 </body>
 </html>

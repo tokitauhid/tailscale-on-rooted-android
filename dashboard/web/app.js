@@ -981,6 +981,8 @@
       fetchStats();
     });
 
+    initLogViewer();
+
     const ro = new ResizeObserver(() => {
       if (appState.lastData && !appState.lastError) {
         renderCharts(appState.lastData);
@@ -992,4 +994,174 @@
     setInterval(fetchStats, POLL_MS);
     setInterval(updateFreshness, 1000);
   });
+
+  function initLogViewer() {
+    const modal = document.getElementById('log-modal');
+    if (!modal) return;
+    const openTopBtn = document.getElementById('open-logs-btn');
+    const openWdBtn = document.getElementById('wd-open-logs-btn');
+    const closeBtn = document.getElementById('log-close-btn');
+    const liveBtn = document.getElementById('log-live-btn');
+    const copyBtn = document.getElementById('log-copy-btn');
+    const dlBtn = document.getElementById('log-download-btn');
+    const tabsEl = document.getElementById('log-source-tabs');
+    const linesSel = document.getElementById('log-lines-select');
+    const filterInput = document.getElementById('log-filter-input');
+    const metaEl = document.getElementById('log-modal-meta');
+    const contentEl = document.getElementById('log-modal-content');
+
+    const logState = {
+      open: false,
+      source: 'watchdog',
+      lines: 200,
+      live: true,
+      rawContent: '',
+      timer: null,
+      abortCtrl: null,
+    };
+
+    function updateDownloadHref() {
+      dlBtn.href = `/api/logs?source=${encodeURIComponent(logState.source)}&lines=${logState.lines}&download=1`;
+    }
+
+    function applyFilterAndRender() {
+      const q = (filterInput.value || '').trim().toLowerCase();
+      const raw = logState.rawContent || '';
+      const wasNearBottom = (contentEl.scrollHeight - contentEl.scrollTop - contentEl.clientHeight) < 40;
+      if (!q) {
+        contentEl.textContent = raw || 'Log is empty.';
+      } else {
+        const filtered = raw.split('\n').filter((line) => line.toLowerCase().includes(q));
+        contentEl.textContent = filtered.length ? filtered.join('\n') : `No lines matching "${filterInput.value}".`;
+      }
+      if (wasNearBottom) {
+        contentEl.scrollTop = contentEl.scrollHeight;
+      }
+    }
+
+    async function fetchLogs() {
+      if (!logState.open) return;
+      if (logState.abortCtrl) {
+        logState.abortCtrl.abort();
+      }
+      logState.abortCtrl = new AbortController();
+      updateDownloadHref();
+      try {
+        const url = `/api/logs?source=${encodeURIComponent(logState.source)}&lines=${logState.lines}`;
+        const resp = await fetch(url, { cache: 'no-store', signal: logState.abortCtrl.signal });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!data.available) {
+          logState.rawContent = '';
+          metaEl.textContent = `${data.label} · unavailable`;
+          contentEl.textContent = 'Log file not present on device.';
+          return;
+        }
+        logState.rawContent = data.content || '';
+        const trunc = data.truncated ? ' · truncated' : '';
+        metaEl.textContent = `${data.label} · ${data.line_count} lines · ${fmtBytes(data.size_bytes)}${trunc}`;
+        applyFilterAndRender();
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        metaEl.textContent = `Error loading ${logState.source}: ${err && err.message ? err.message : err}`;
+      }
+    }
+
+    function resetTimer() {
+      if (logState.timer) {
+        clearInterval(logState.timer);
+        logState.timer = null;
+      }
+      if (logState.open && logState.live) {
+        logState.timer = setInterval(fetchLogs, 3000);
+      }
+    }
+
+    function openModal(initialSource) {
+      if (initialSource) {
+        logState.source = initialSource;
+        tabsEl.querySelectorAll('[data-source]').forEach((b) => {
+          b.classList.toggle('is-active', b.dataset.source === logState.source);
+        });
+      }
+      logState.open = true;
+      modal.hidden = false;
+      contentEl.scrollTop = contentEl.scrollHeight;
+      fetchLogs();
+      resetTimer();
+    }
+
+    function closeModal() {
+      logState.open = false;
+      modal.hidden = true;
+      if (logState.timer) {
+        clearInterval(logState.timer);
+        logState.timer = null;
+      }
+      if (logState.abortCtrl) {
+        logState.abortCtrl.abort();
+        logState.abortCtrl = null;
+      }
+    }
+
+    if (openTopBtn) openTopBtn.addEventListener('click', () => openModal());
+    if (openWdBtn) openWdBtn.addEventListener('click', () => openModal('watchdog'));
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && logState.open) closeModal();
+    });
+
+    tabsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-source]');
+      if (!btn) return;
+      logState.source = btn.dataset.source;
+      tabsEl.querySelectorAll('[data-source]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.source === logState.source);
+      });
+      contentEl.textContent = 'Loading…';
+      fetchLogs();
+    });
+
+    linesSel.addEventListener('change', () => {
+      logState.lines = Number(linesSel.value) || 200;
+      fetchLogs();
+    });
+
+    filterInput.addEventListener('input', applyFilterAndRender);
+
+    liveBtn.addEventListener('click', () => {
+      logState.live = !logState.live;
+      liveBtn.setAttribute('aria-pressed', String(logState.live));
+      liveBtn.textContent = logState.live ? 'Live (3s): On' : 'Live (3s): Paused';
+      if (logState.live) fetchLogs();
+      resetTimer();
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      const text = contentEl.textContent || '';
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        copyBtn.textContent = 'Copied!';
+      } catch (_) {
+        copyBtn.textContent = 'Copy failed';
+      }
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy';
+      }, 1500);
+    });
+  }
 })();
