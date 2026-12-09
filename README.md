@@ -114,7 +114,8 @@ If you need to browse the web as if you were at home:
 
 A lightweight, read-only Go + embedded Web UI daemon (`dashboard/`) runs directly on the device as a Magisk module (`tailscale-dash`) and binds **strictly** to the `tailscale0` IPv4 interface on port `8080` (unreachable over Wi-Fi/LAN).
 
-- **Live Telemetry:** Battery & ACCA charge/thermal band (`sysfs` + `vr25/acc`), `tailscaled` LocalAPI routes/peers, `tailscale0`/`wlan0` throughput, Wi-Fi RSSI/link speed, system load/memory/`/data` disk, daemon status, and HTTP intranet target probes.
+- **Live Telemetry:** Battery & ACCA charge/thermal band (`sysfs` + `vr25/acc`), `tailscaled` LocalAPI routes/peers, `tailscale0`/`wlan0` throughput, Wi-Fi RSSI/link speed, system load/memory/`/data` disk, daemon status (including `cloudflared` and `gateway-watchdog`), and HTTP intranet target probes.
+- **Smart Watchdog Card:** Read-only panel displaying `gateway-watchdog` live state, heartbeat age, `usb/present` mains power status, 24h reboot budget, incident count, and recent log events.
 - **In-Memory 24h History:** Circular ring buffer (zero flash wear) backing 1h / 6h / 24h charts.
 - **Access:** Open `http://<your-phone-tailscale-ip>:8080` from any device on your Tailnet (returns `405` on non-`GET`/`HEAD` requests).
 - **Build & Live Deploy (No Reboot):**
@@ -191,3 +192,29 @@ A bootloop-safe POSIX shell watchdog (`watchdog/`) runs on the OnePlus 6T as a M
 
 **Q: ACCA is not stopping the charge.**
 - Some kernels require a specific "Charging Switch." Open the ACCA app and run the "Switch Test" to find the one compatible with your device.
+
+---
+
+### Real-World Pitfalls & Fixes
+
+Lessons learned from running this gateway 24/7 in production:
+
+1. **Unmarked root daemons hit `network is unreachable` after a brief ISP blip:**
+   - Android places `default` in `table wlan0` (not `table main`) and removes `ip rule 29998` if captive-portal validation fails once, stranding root daemons (`tailscaled`, `cloudflared`) on rule `32000: unreachable` even after internet returns.
+   - **Fix:** Set `settings put global captive_portal_mode 0` and keep a `pref 30500` fallback `ip rule` (`gateway-watchdog`).
+
+2. **Overlapping LAN subnet (`192.168.0.0/24`) hijacked into `tailscale0`:**
+   - With `--accept-routes=true`, Tailscale's `pref 13001` (`lookup 52`) overrides `wlan0` for unmarked traffic to the local router (`192.168.0.1`).
+   - **Fix:** Disable `--accept-routes` on the gateway, or use `gateway-watchdog`'s `pref 12900` local-LAN rule (`from all to <wlan0_cidr> lookup wlan0`).
+
+3. **`tailscaled` stops accepting connections (`too many open files` after ~2 days):**
+   - Polling `tailscaled.sock` with a new Go `http.Transport` per request leaks idle keep-alive Unix sockets until hitting the `32,768` FD limit.
+   - **Fix:** Reuse the transport or set `DisableKeepAlives: true` + `CloseIdleConnections()` (fixed in `dashboard/`).
+
+4. **Static Linux Go binaries (`cloudflared`) on Android:**
+   - Android omits `/etc/resolv.conf` and `/etc/ssl/certs`. Supply `resolv.conf` via a Magisk `system/etc/resolv.conf` overlay and set `SSL_CERT_DIR=/apex/com.android.conscrypt/cacerts`.
+   - Never mount `tmpfs` over `/system/etc` inside `toybox unshare -m` without `MS_PRIVATE` — Android's `/` mount propagation is `shared`, so it will mask `/system/etc` globally.
+
+5. **ACCA false `Discharging` readings in watchdogs:**
+   - While ACCA pauses charging inside its `70–75%` band, `/sys/class/power_supply/usb/online` reads `0` and `battery/status` reads `Discharging`.
+   - **Fix:** Read `/sys/class/power_supply/usb/present` instead to detect actual mains power outages.
