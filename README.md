@@ -128,6 +128,26 @@ A lightweight, read-only Go + embedded Web UI daemon (`dashboard/`) runs directl
 
 ---
 
+## 🛡️ Smart LAN & Tunnel Watchdog (`gateway-watchdog`)
+
+A bootloop-safe POSIX shell watchdog (`watchdog/`) runs on the OnePlus 6T as a Magisk module (`gateway-watchdog` v2.0.0) under a heartbeat-monitored supervisor (`watchdog-supervisor.sh`), holding `/sys/power/wake_lock` (`gateway_watchdog`) and keeping zero routine writes to flash (counters in `/dev/gateway-watchdog` RAM `tmpfs`; logs capped at `256 KB`).
+
+- **Kernel Policy-Route Guards:**
+  - `pref 12900` (`from all to <wlan0_cidr> lookup wlan0`, validated `>= /16` and non-overlapping `100.64.0.0/10`): keeps local LAN/router traffic (`192.168.0.1`) on `wlan0` instead of being hijacked by Tailscale's `table 52` (`pref 13001`). *Trade-off:* while `12900` is active, the phone itself cannot reach TrueNAS's overlapping `192.168.0.x` subnet over Tailscale.
+  - `pref 30500` (`from all fwmark 0x0/0xffff iif lo lookup wlan0`): fallback for unmarked root daemons (`tailscaled`, `cloudflared`) if Android drops rule `29998` during captive-portal de-validation (also sets `captive_portal_mode 0`).
+- **7-State Machine & Probes:** Distinguishes `BOOT_GRACE`, `HEALTHY`, `LAN_DOWN`, `WRONG_NETWORK` (debounced 3 ticks, 10m rate limit; router MAC changes ignored if WAN passes), `ROUTE_BROKEN` (bound pass + unbound fail), `ISP_OUTAGE` (never reboots when router is reachable but WAN fails), and `DAEMON_DOWN` (checks `tailscaled` `BackendState`/`Self.Online`, `cloudflared` `:20241/ready`, and `tailscale-dash` `:8080/api/stats` with per-daemon backoff).
+- **Power-Outage & Reboot Budget Safety:** Skips Tier 3 reboots when `usb/present == 0` (mains power outage, avoiding false triggers from ACCA's charging-switch coasting), battery `< 15%`, invalid pre-2024 clock, `/data/adb/gateway-watchdog/disable` present, or after `3` reboots in 24h (`1h` / `3h` / `6h` cooldowns).
+- **Test, Build & Deploy:**
+  ```bash
+  # Run syntax checks + 11 off-device state-machine tests + build Magisk zip
+  ./watchdog/build.sh
+
+  # Deploy live over SSH with a 120s setsid auto-revert safety guard
+  ./watchdog/deploy-ssh.sh
+  ```
+
+---
+
 ## 💡 Notes & Tips
 
 > [!IMPORTANT]
