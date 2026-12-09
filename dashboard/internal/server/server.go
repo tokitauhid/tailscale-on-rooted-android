@@ -31,6 +31,7 @@ type StatsResponse struct {
 	System          *collector.SystemStats    `json:"system"`
 	Network         collector.NetworkStats    `json:"network"`
 	Daemons         []collector.DaemonStatus  `json:"daemons"`
+	Watchdog        *collector.WatchdogStats  `json:"watchdog,omitempty"`
 	Probes          []collector.ProbeResult   `json:"probes"`
 	History         []history.Sample          `json:"history"`
 	Errors          []string                  `json:"errors,omitempty"`
@@ -49,6 +50,7 @@ type State struct {
 	system       *collector.SystemStats
 	network      collector.NetworkStats
 	daemons      []collector.DaemonStatus
+	watchdog     *collector.WatchdogStats
 	probes       []collector.ProbeResult
 	errors       []string
 	prevNet      map[string]collector.InterfaceCounters
@@ -110,6 +112,7 @@ func (s *State) CollectFast(ctx context.Context) {
 		accaCfg = parsed
 	}
 	daemons := collector.ReadDaemons("", s.device, accaCfg)
+	wd := collector.ReadWatchdog("", "", "", "", now)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -151,6 +154,7 @@ func (s *State) CollectFast(ctx context.Context) {
 	}
 	s.network = networkStats
 	s.daemons = daemons
+	s.watchdog = &wd
 	s.errors = errs
 	s.updatedAt = now
 
@@ -231,6 +235,7 @@ func (s *State) Snapshot(rangeParam string) StatsResponse {
 		System:          s.system,
 		Network:         s.network,
 		Daemons:         daemonsCopy,
+		Watchdog:        s.watchdog,
 		Probes:          probesCopy,
 		History:         s.ring.Query(now.Add(-window).Unix()),
 		Errors:          errsCopy,

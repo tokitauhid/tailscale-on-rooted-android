@@ -389,6 +389,18 @@ func ReadDaemons(procDir string, dev DeviceInfo, acca ACCAConfig) []DaemonStatus
 			PID:     pids["sshd"],
 		},
 		{
+			Name:    "cloudflared",
+			Detail:  "Magisk tunnel · oneplus.tokitauhid.com",
+			Running: pids["cloudflared"] > 0,
+			PID:     pids["cloudflared"],
+		},
+		{
+			Name:    "gateway-watchdog",
+			Detail:  "Magisk 7-state LAN/route watchdog",
+			Running: pids["gateway-watchdog"] > 0,
+			PID:     pids["gateway-watchdog"],
+		},
+		{
 			Name:    "adbd",
 			Detail:  adbDetail,
 			Running: pids["adbd"] > 0,
@@ -429,6 +441,14 @@ func scanProcDaemons(procDir string) map[string]int {
 		case comm == "sshd" || strings.Contains(cmdline, "/sshd"):
 			if found["sshd"] == 0 {
 				found["sshd"] = pid
+			}
+		case comm == "cloudflared" || strings.Contains(cmdline, "/cloudflared"):
+			if found["cloudflared"] == 0 {
+				found["cloudflared"] = pid
+			}
+		case strings.Contains(cmdline, "gateway-watchdog.sh") || strings.Contains(cmdline, "watchdog-supervisor.sh"):
+			if found["gateway-watchdog"] == 0 {
+				found["gateway-watchdog"] = pid
 			}
 		case comm == "adbd" || strings.Contains(cmdline, "/adbd"):
 			if found["adbd"] == 0 {

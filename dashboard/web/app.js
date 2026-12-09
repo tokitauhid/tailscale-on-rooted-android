@@ -737,6 +737,61 @@
     }).join('');
 
     renderCharts(data);
+    renderWatchdog(data.watchdog);
+  }
+
+  function renderWatchdog(wd) {
+    const pill = document.getElementById('wd-status-pill');
+    const meta = document.getElementById('wd-meta');
+    const modeEl = document.getElementById('wd-mode');
+    const usbEl = document.getElementById('wd-usb');
+    const rebootsEl = document.getElementById('wd-reboots');
+    const incEl = document.getElementById('wd-incidents');
+    const logsEl = document.getElementById('wd-log-list');
+    if (!pill || !wd) return;
+
+    if (!wd.installed) {
+      pill.className = 'pill pill-neutral';
+      pill.textContent = 'Not installed';
+      meta.textContent = '—';
+      return;
+    }
+
+    const state = wd.state || 'UNKNOWN';
+    let pillCls = 'pill-neutral';
+    if (!wd.running || wd.heartbeat_stale) {
+      pillCls = 'pill-negative';
+    } else if (state === 'HEALTHY') {
+      pillCls = 'pill-positive';
+    } else if (state === 'BOOT_GRACE' || state === 'ISP_OUTAGE') {
+      pillCls = 'pill-warning';
+    } else {
+      pillCls = 'pill-negative';
+    }
+    pill.className = `pill ${pillCls}`;
+    pill.textContent = wd.running ? state : `${state} (Stopped)`;
+
+    const hbText = wd.heartbeat_age_sec !== undefined && wd.heartbeat_age_sec !== null
+      ? `heartbeat ${wd.heartbeat_age_sec}s ago${wd.heartbeat_stale ? ' (stale)' : ''}`
+      : 'no heartbeat';
+    const pidText = wd.watchdog_pid ? `PID ${wd.watchdog_pid}` : 'no PID';
+    meta.textContent = `${pidText} · ${hbText}`;
+
+    modeEl.textContent = wd.disabled ? 'Log-only (disable file)' : 'Armed (auto-heal)';
+    if (wd.usb_present === true) {
+      usbEl.textContent = 'USB present (mains OK)';
+    } else if (wd.usb_present === false) {
+      usbEl.textContent = 'On battery (mains outage)';
+    } else {
+      usbEl.textContent = '—';
+    }
+    rebootsEl.textContent = `${wd.reboots_24h ?? 0} / ${wd.max_reboots_24h ?? 3}`;
+    incEl.textContent = wd.last_incident
+      ? `${wd.incident_count ?? 0} · last ${wd.last_incident}`
+      : `${wd.incident_count ?? 0}`;
+
+    const logs = Array.isArray(wd.recent_logs) ? wd.recent_logs : [];
+    logsEl.textContent = logs.length ? logs.join('\n') : 'No watchdog log entries yet.';
   }
 
   function renderCharts(data) {

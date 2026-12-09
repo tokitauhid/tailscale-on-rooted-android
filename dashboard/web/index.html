@@ -273,6 +273,45 @@
         <div class="daemon-list" id="daemon-list" aria-label="Root daemons and listeners"></div>
       </article>
     </section>
+
+    <!-- Row 5: Smart Watchdog (gateway-watchdog) -->
+    <section class="grid-row grid-1" aria-label="Smart LAN and tunnel watchdog">
+      <article class="card">
+        <header class="card-header">
+          <div class="card-title-group">
+            <h2>Smart watchdog (<span class="mono">gateway-watchdog</span>)</h2>
+            <span class="header-meta mono" id="wd-meta">—</span>
+          </div>
+          <span class="pill pill-neutral" id="wd-status-pill">—</span>
+        </header>
+
+        <div class="wd-grid">
+          <dl class="kv-list wd-kv">
+            <div class="kv-row">
+              <dt>Mode</dt>
+              <dd class="num" id="wd-mode">—</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Mains power (<span class="mono">usb/present</span>)</dt>
+              <dd class="num" id="wd-usb">—</dd>
+            </div>
+            <div class="kv-row">
+              <dt>24h reboot budget</dt>
+              <dd class="num" id="wd-reboots">—</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Incidents logged</dt>
+              <dd class="num" id="wd-incidents">—</dd>
+            </div>
+          </dl>
+
+          <div class="wd-logs-wrap">
+            <div class="wd-logs-head">Recent watchdog events</div>
+            <pre class="wd-logs mono" id="wd-log-list">No watchdog events loaded</pre>
+          </div>
+        </div>
+      </article>
+    </section>
   </main>
 </body>
 </html>
