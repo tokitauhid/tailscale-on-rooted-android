@@ -290,7 +290,7 @@ func NewHandler(state *State, webFS fs.FS) (http.Handler, error) {
 	})
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Cache-Control", "no-store, max-age=0")
 		fileSrv.ServeHTTP(w, r)
 	})
 
